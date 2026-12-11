@@ -74,13 +74,6 @@
   #pauseBtn { top:88px; right:100px; }
   #bgmBtn { top:88px; right:144px; }
   .iconbtn.off { opacity:.45; filter:grayscale(1); }
-  #jumpBtn {
-    position:absolute; right:20px; bottom:22px; width:66px; height:66px; border-radius:50%;
-    border:none; pointer-events:auto; cursor:pointer; display:none;
-    background:rgba(255,255,255,.8); font-size:24px; font-weight:900; color:#f08aa4;
-    box-shadow:0 4px 12px rgba(0,0,0,.15); font-family:inherit;
-  }
-  #jumpBtn:active { transform:scale(.92); }
 
   /* ---------- 오버레이 화면 ---------- */
   .screen {
@@ -229,7 +222,6 @@
       <button class="iconbtn" id="pauseBtn" title="일시정지">⏸</button>
       <button class="iconbtn" id="mute">🔊</button>
       <button class="iconbtn" id="homeBtn" title="메뉴로">🏠</button>
-      <button id="jumpBtn">⬆<br><span style="font-size:11px">점프</span></button>
     </div>
   </div>
 
@@ -260,9 +252,9 @@
     <div class="best" id="bestMenu"></div>
     <div class="hint">
       ← → 또는 A D : 이동 · ↑ / W / Space : 점프<br>
-      모바일: 드래그로 이동, 위로 스와이프 or ⬆ 버튼으로 점프!<br>
+      모바일: 드래그로 이동 · 화면 위를 터치하면 점프! (위로 스와이프도 돼요)<br>
       간식 받기 · 💣 피하기 · 🪙 코인 모으기 · 파워업 챙기기<br>
-      버전 v4.2 (12-11)
+      버전 v4.3 (12-11)
     </div>
 
     <div class="sec-title">🏆 업적 <span id="achCount"></span></div>
@@ -438,8 +430,7 @@ const hud = $("hud"), scoreEl = $("scoreEl"), lvEl = $("lvEl"), coinEl = $("coin
       finalScore = $("finalScore"), statCombo = $("statCombo"), statCoins = $("statCoins"),
       bestMenu = $("bestMenu"), bestOver = $("bestOver"), menuCoins = $("menuCoins"),
       charRow = $("charRow"), customPanel = $("customPanel"), swatches = $("swatches"),
-      nameInput = $("nameInput"), diffRow = $("diffRow"), toastEl = $("toast"),
-      jumpBtn = $("jumpBtn");
+      nameInput = $("nameInput"), diffRow = $("diffRow"), toastEl = $("toast");
 
 let toastTimer = null;
 function toast(msg) {
@@ -557,7 +548,7 @@ const G = {
   fx: { magnet: 0, slow: 0, star: 0, shield: false },
   fever: 0, nextFever: 30, confT: 0,
   shake: 0, flash: 0, hurtT: 0, runCoins: 0, flyHint: false, paused: false,
-  bubble: { text: "", t: 0 }, idleT: 0,
+  bubble: { text: "", t: 0 }, idleT: 0, runCatches: 0,
 };
 const player = { x: LOGIC_W / 2, tx: LOGIC_W / 2, y: 0, vy: 0, mood: "idle", moodT: 0, bounce: 0 };
 
@@ -582,10 +573,16 @@ function pointerX(e) {
 }
 let pDown = null;
 canvas.addEventListener("pointerdown", e => {
-  pDown = { x: e.clientX, y: e.clientY, t: performance.now() };
-  if (G.screen === "play" && !G.paused) player.tx = pointerX(e);
+  const r = canvas.getBoundingClientRect();
+  const ly = (e.clientY - r.top) / r.height;      // 0(맨 위) ~ 1(맨 아래)
+  const jumpZone = ly < 0.25;                     // 화면 위 1/4 = 점프 존
+  pDown = { x: e.clientX, y: e.clientY, t: performance.now(), jump: jumpZone };
+  if (G.screen === "play" && !G.paused) {
+    if (jumpZone) jump();                         // 위를 터치하면 점프
+    else player.tx = pointerX(e);
+  }
 });
-canvas.addEventListener("pointermove", e => { if (pDown && G.screen === "play" && !G.paused) player.tx = pointerX(e); });
+canvas.addEventListener("pointermove", e => { if (pDown && !pDown.jump && G.screen === "play" && !G.paused) player.tx = pointerX(e); });
 window.addEventListener("pointerup", e => {
   if (pDown && G.screen === "play") {
     const dy = e.clientY - pDown.y, dt = performance.now() - pDown.t;
@@ -594,7 +591,6 @@ window.addEventListener("pointerup", e => {
   pDown = null;
 });
 canvas.addEventListener("contextmenu", e => e.preventDefault());
-jumpBtn.addEventListener("pointerdown", e => { e.stopPropagation(); jump(); });
 
 function jump() {
   if (G.screen !== "play" || G.paused || player.y > 0.5) return;
@@ -611,14 +607,13 @@ function startGame() {
   G.items = []; G.popups = []; G.parts = [];
   G.fx = { magnet: 0, slow: 0, star: 0, shield: false };
   G.fever = 0; G.nextFever = 30; G.shake = 0; G.flash = 0; G.hurtT = 0; G.runCoins = 0; G.flyHint = false; G.paused = false;
-  G.bubble = { text: "", t: 0 }; G.idleT = 0;
+  G.bubble = { text: "", t: 0 }; G.idleT = 0; G.runCatches = 0;
   save.stats.games++; todayAdd("games", 1); persist();
   player.x = player.tx = LOGIC_W / 2; player.y = 0; player.vy = 0; player.mood = "idle";
   menuScreen.classList.add("hidden");
   overScreen.classList.add("hidden");
   pauseScreen.classList.add("hidden");
   hud.style.display = "block";
-  jumpBtn.style.display = "block";
   syncHud();
   beep(700, .08, "sine", .12);
   ensureBgm();
@@ -629,7 +624,6 @@ function toMenu() {
   G.paused = false;
   if (AC) { try { AC.resume(); } catch (_) {} }   // 일시정지 중 멈췄던 BGM 복귀
   hud.style.display = "none";
-  jumpBtn.style.display = "none";
   overScreen.classList.add("hidden");
   pauseScreen.classList.add("hidden");
   menuScreen.classList.remove("hidden");
@@ -654,7 +648,6 @@ function gameOver() {
   statCombo.textContent = "최고 콤보: " + G.bestCombo + "연속";
   statCoins.textContent = "이번에 번 코인: +" + G.runCoins + " 🪙";
   bestOver.textContent = "최고 기록: " + save.best + "점" + (isRecord && G.score > 0 ? " 🎉 신기록!" : "");
-  jumpBtn.style.display = "none";
   setTimeout(() => overScreen.classList.remove("hidden"), 450);
 }
 $("startBtn").addEventListener("click", startGame);
@@ -926,7 +919,7 @@ function pickPower() {
 function spawnItem() {
   const d = DIFFS[save.diff] || DIFFS.normal;
   // 피버 중엔 폭탄 0, 레벨 오를수록 폭탄 조금씩 증가 (상한 24%)
-  const bombC = G.fever > 0 ? 0 : Math.min(.24, d.bomb + (G.level - 1) * .006);
+  const bombC = G.fever > 0 ? 0 : Math.min(.20, d.bomb + (G.level - 1) * .005);
   const r = Math.random();
   let it;
   if (r < bombC) {
@@ -943,7 +936,7 @@ function spawnItem() {
     ...it,
     x: 40 + Math.random() * (LOGIC_W - 80),
     y: -40,
-    speed: (120 + G.level * 14 + Math.random() * 50) * d.speed,
+    speed: (120 + G.level * 11 + Math.random() * 50) * d.speed,
     rot: (Math.random() - .5) * .5,
     rotV: (Math.random() - .5) * 2,
     wobble: Math.random() * Math.PI * 2,
@@ -1071,7 +1064,7 @@ function update(dt) {
   G.spawnT -= dt;
   if (G.spawnT <= 0) {
     spawnItem();
-    let base = Math.max(.45, 1.15 - G.level * .07) * (.7 + Math.random() * .6);
+    let base = Math.max(.55, 1.15 - G.level * .06) * (.7 + Math.random() * .6);
     if (G.fever > 0) base *= .5;
     G.spawnT = base;
   }
@@ -1168,6 +1161,13 @@ function update(dt) {
       todayMax("score", G.score);
       todayMax("combo", G.combo);
       persist();
+      G.runCatches++;
+      if (G.runCatches % 25 === 0 && G.hearts < G.maxHearts) {   // 25개 받마다 하트 회복
+        G.hearts++;
+        popup(player.x, LOGIC_H - 170, "💖 하트 회복! (" + G.runCatches + "개 받음)", "#f08aa4");
+        say("Heart가 회복됐어! 💖", 1.6);
+        sfx.special();
+      }
       player.mood = "happy"; player.moodT = .45;
       popup(it.x, py - 50, "+" + gain + (scoreMult() > 1 ? " ✨" : ""), SPECIAL[it.emoji] ? "#f7a93d" : "#f08aa4");
       burst(it.x, py - 30, SPECIAL[it.emoji] ? "#ffd27a" : "#ffc2d1", SPECIAL[it.emoji] ? 16 : 8);
@@ -1181,7 +1181,10 @@ function update(dt) {
 
     if (!it.flying && it.y > LOGIC_H + 30) {
       G.items.splice(i, 1);
-      if (!it.bomb && !it.coin && !it.power) loseHeart("miss");
+      if (!it.bomb && !it.coin && !it.power) {
+        if (G.time < 15) popup(it.x, LOGIC_H - 60, "놓침 (안전 시간) 🌱", "#9db89a");  // 첫 15초: 놓쳐도 하트가 안 줄어요
+        else loseHeart("miss");
+      }
     }
   }
 
