@@ -1,0 +1,1454 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#ffe9ef">
+<meta http-equiv="Cache-Control" content="no-store, no-cache, mustrevalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍙</text></svg>">
+<title>모찌캐치 🍙</title>
+<style>
+  :root { --pink:#ffb7c5; --cream:#fff8f0; --ink:#5a4a42; }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body {
+    height:100%; overflow:hidden;
+    background:linear-gradient(180deg,#ffe9ef 0%,#fff6e9 60%,#e8f7e4 100%);
+    font-family:"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+    color:var(--ink); user-select:none;
+  }
+  #wrap {
+    position:relative; margin:0 auto; height:100vh; height:100dvh;
+    display:flex; align-items:center; justify-content:center;
+    padding: max(12px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+             max(12px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+  #game { display:block; border-radius:18px; box-shadow:0 10px 40px rgba(214,145,165,.35); background:#cde9ff; touch-action:none; }
+
+  /* ---------- 스테이지 & 상태바 ---------- */
+  #stage { position:relative; }
+  #hud { position:absolute; inset:0; pointer-events:none; display:none; }
+  .statusbar {
+    position:absolute; top:10px; left:10px; right:10px;
+    background:rgba(255,255,255,.85); border-radius:14px;
+    padding:8px 12px; box-shadow:0 3px 12px rgba(0,0,0,.1);
+    display:flex; flex-direction:column; gap:5px;
+  }
+  .sb-row1 { display:flex; align-items:center; justify-content:space-between; }
+  .score { font-size:24px; font-weight:900; color:#f08aa4; text-shadow:0 1px 0 #fff; }
+  .score.pop { animation:scorePop .25s ease; }
+  @keyframes scorePop { 40% { transform:scale(1.22); } }
+  .sb-right { display:flex; align-items:center; gap:10px; }
+  .hearts { font-size:15px; letter-spacing:1px; }
+  .coins { font-size:14px; font-weight:800; color:#d9a13b; }
+  .sb-row2 { display:flex; align-items:center; gap:8px; }
+  .lvchip { flex:0 0 auto; font-size:11.5px; font-weight:800; color:#a08578; background:#fff0f4; padding:2px 8px; border-radius:999px; }
+  .lvbar { flex:1; height:6px; background:#f3e2e8; border-radius:999px; overflow:hidden; }
+  .lvfill { height:100%; width:0%; background:linear-gradient(90deg,#ffb7c5,#f77696); border-radius:999px; }
+  .chips { display:flex; gap:4px; }
+  .chips:empty { display:none; }
+  .chips span {
+    background:#fff; border-radius:999px; padding:2px 7px;
+    font-size:11.5px; font-weight:800; box-shadow:0 1px 4px rgba(0,0,0,.12);
+  }
+  .statusbar.fever {
+    background:linear-gradient(90deg,#ff9db4,#ffd27a,#a8e6cf,#a0d8ff,#d7c4ff,#ff9db4);
+    background-size:300% 100%;
+    animation:feverShift 2.5s linear infinite;
+  }
+  @keyframes feverShift { to { background-position:300% 0; } }
+  .statusbar.fever .score { color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.25); }
+  .statusbar.fever .coins { color:#fff; }
+  .statusbar.fever .lvchip { background:rgba(255,255,255,.35); color:#fff; }
+  .statusbar.fever .lvbar { background:rgba(255,255,255,.4); }
+  .statusbar.fever .lvfill { background:#fff; }
+  .iconbtn {
+    position:absolute; pointer-events:auto; border:none; background:rgba(255,255,255,.78);
+    width:38px; height:38px; border-radius:50%; font-size:16px; cursor:pointer;
+    box-shadow:0 2px 6px rgba(0,0,0,.12);
+  }
+  #mute { top:88px; right:12px; }
+  #homeBtn { top:88px; right:56px; }
+  #pauseBtn { top:88px; right:100px; }
+  #bgmBtn { top:88px; right:144px; }
+  .iconbtn.off { opacity:.45; filter:grayscale(1); }
+  #jumpBtn {
+    position:absolute; right:20px; bottom:22px; width:66px; height:66px; border-radius:50%;
+    border:none; pointer-events:auto; cursor:pointer; display:none;
+    background:rgba(255,255,255,.8); font-size:24px; font-weight:900; color:#f08aa4;
+    box-shadow:0 4px 12px rgba(0,0,0,.15); font-family:inherit;
+  }
+  #jumpBtn:active { transform:scale(.92); }
+
+  /* ---------- 오버레이 화면 ---------- */
+  .screen {
+    position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:flex-start; gap:12px;
+    background:rgba(255,248,240,.94); border-radius:18px;
+    text-align:center; padding:26px 18px; overflow-y:auto;
+  }
+  .screen.center { justify-content:center; }
+  .screen.hidden { display:none; }
+  .title {
+    font-size:40px; font-weight:900; color:#f08aa4;
+    text-shadow:0 3px 0 #fff,0 6px 14px rgba(240,138,164,.35);
+  }
+  .subtitle { font-size:13px; color:#a08578; line-height:1.6; }
+  .big { font-size:30px; font-weight:900; color:#f08aa4; }
+  .btn {
+    pointer-events:auto; border:none; cursor:pointer; font-family:inherit;
+    font-size:19px; font-weight:800; color:#fff;
+    background:linear-gradient(180deg,#ff9db4,#f77696);
+    padding:13px 42px; border-radius:999px;
+    box-shadow:0 6px 0 #d95c7d,0 10px 20px rgba(247,118,150,.4);
+    transition:transform .08s,box-shadow .08s;
+  }
+  .btn:active { transform:translateY(4px); box-shadow:0 2px 0 #d95c7d; }
+  .btn.small { font-size:14px; padding:8px 22px; }
+  .btn.ghost { background:linear-gradient(180deg,#c9b8ae,#a8968c); box-shadow:0 5px 0 #8d7c72; }
+  .best { font-size:13px; color:#b98a9a; font-weight:700; }
+  .hint { font-size:11.5px; color:#c9a9a0; line-height:1.7; }
+  .coinbar { font-size:16px; font-weight:900; color:#d9a13b; background:rgba(255,255,255,.8); padding:5px 16px; border-radius:999px; }
+
+  /* ---------- 캐릭터 선택 ---------- */
+  .sec-title { font-size:14px; font-weight:800; color:#a08578; }
+  #charRow {
+    display:flex; gap:10px; overflow-x:auto; max-width:100%; padding:6px 4px;
+    -webkit-overflow-scrolling:touch; scrollbar-width:none;   /* 모바일 가로 스크롤 안정화 */
+  }
+  #charRow::-webkit-scrollbar { display:none; }
+  @media (max-width:380px) { .chip { width:76px; } .chip canvas { width:50px; height:50px; } }
+  .chip {
+    flex:0 0 auto; width:86px; padding:8px 4px 6px; border-radius:16px; cursor:pointer;
+    background:#fff; border:3px solid transparent; box-shadow:0 3px 10px rgba(0,0,0,.08);
+    display:flex; flex-direction:column; align-items:center; gap:2px;
+  }
+  .chip.sel { border-color:#f77696; background:#fff0f4; }
+  .chip canvas { width:58px; height:58px; }
+  .chip.locked canvas { filter:grayscale(.85); opacity:.55; }
+  .chip .cn { font-size:12.5px; font-weight:800; }
+  .chip .cp { font-size:10px; color:#b98a9a; line-height:1.3; }
+  .chip .cc { font-size:10.5px; font-weight:800; color:#d9a13b; }
+
+  /* ---------- 커스텀 패널 ---------- */
+  #customPanel {
+    background:#fff; border-radius:16px; padding:12px; width:min(340px,92%);
+    box-shadow:0 3px 10px rgba(0,0,0,.08); display:flex; flex-direction:column; gap:10px; align-items:center;
+  }
+  #customPanel.hidden { display:none; }
+  #swatches { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
+  .sw { width:30px; height:30px; border-radius:50%; cursor:pointer; border:3px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.2); }
+  .sw.sel { border-color:#f08aa4; transform:scale(1.15); }
+  #nameInput {
+    font-family:inherit; font-size:16px; padding:8px 12px; border-radius:10px;  /* 16px 이상이어야 iOS 자동줌 없음 */
+    border:2px solid #f3d9e0; outline:none; text-align:center; width:140px; min-width:0;
+  }
+  .cp-row { display:flex; gap:8px; align-items:center; justify-content:center; width:100%; }
+  #nameInput:focus { border-color:#f77696; }
+
+  /* ---------- 난이도 ---------- */
+  #diffRow { display:flex; gap:8px; }
+  .diff {
+    pointer-events:auto; cursor:pointer; font-family:inherit; font-size:13px; font-weight:800;
+    padding:8px 16px; border-radius:999px; border:2px solid #f3d9e0; background:#fff; color:#a08578;
+  }
+  .diff.sel { background:#f08aa4; border-color:#f08aa4; color:#fff; }
+
+  /* ---------- 토스트 ---------- */
+  #toast {
+    position:absolute; left:50%; bottom:110px; transform:translateX(-50%) translateY(20px);
+    background:rgba(90,74,66,.92); color:#fff; font-size:13.5px; font-weight:700;
+    padding:10px 18px; border-radius:999px; opacity:0; pointer-events:none;
+    transition:opacity .25s,transform .25s; white-space:nowrap; z-index:30;
+  }
+  #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+  .stats { display:flex; flex-direction:column; gap:4px; font-size:15px; font-weight:700; color:#8a7368; }
+
+  /* ---------- 업적 (Achievements) ---------- */
+  #achGrid { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; width:min(370px,96%); }
+  .ach { background:#fff; border-radius:12px; padding:7px 2px 5px; display:flex; flex-direction:column; align-items:center; gap:2px; box-shadow:0 2px 6px rgba(0,0,0,.07); }
+  .ach .ai { font-size:20px; }
+  .ach .an { font-size:9.5px; font-weight:800; color:#a08578; line-height:1.2; }
+  .ach.locked { filter:grayscale(1); opacity:.4; }
+  .ach .ap { font-size:8.5px; font-weight:800; color:#c9a9a0; }
+
+  /* ---------- 데일리 챌린지 ---------- */
+  .daily {
+    display:flex; align-items:center; gap:8px; background:#fff; border-radius:14px;
+    padding:8px 14px; box-shadow:0 2px 8px rgba(0,0,0,.08);
+    font-size:13px; font-weight:800; color:#7a6a60; width:min(370px,96%);
+  }
+  .daily.done { background:#eef9ef; color:#5d9c6a; }
+  .daily .di { font-size:20px; }
+  .daily .dp { margin-left:auto; color:#d9a13b; font-size:12px; white-space:nowrap; }
+  .daily.done .dp { color:#5d9c6a; }
+
+  /* ---------- 가로 모드 안내 ---------- */
+  #rotateHint {
+    display:none; position:fixed; inset:0; z-index:99;
+    background:linear-gradient(180deg,#ffe9ef,#fff6e9);
+    flex-direction:column; align-items:center; justify-content:center; gap:10px;
+    text-align:center; padding:20px;
+  }
+  @media screen and (orientation:landscape) and (max-height:520px) {
+    #rotateHint { display:flex; }
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="game"></canvas>
+
+    <div id="hud">
+      <div class="statusbar" id="statusbar">
+        <div class="sb-row1">
+          <div class="score" id="scoreEl">0</div>
+          <div class="sb-right">
+            <div class="hearts" id="heartsEl">❤️❤️❤️❤️</div>
+            <div class="coins" id="coinEl">🪙 0</div>
+          </div>
+        </div>
+        <div class="sb-row2">
+          <div class="lvchip">Lv.<span id="lvEl">1</span></div>
+          <div class="lvbar"><div class="lvfill" id="lvFill"></div></div>
+          <div class="chips" id="chipsEl"></div>
+        </div>
+      </div>
+      <button class="iconbtn" id="bgmBtn" title="BGM 켜기/끄기">🎵</button>
+      <button class="iconbtn" id="pauseBtn" title="일시정지">⏸</button>
+      <button class="iconbtn" id="mute">🔊</button>
+      <button class="iconbtn" id="homeBtn" title="메뉴로">🏠</button>
+      <button id="jumpBtn">⬆<br><span style="font-size:11px">점프</span></button>
+    </div>
+  </div>
+
+  <div class="screen" id="menuScreen">
+    <div class="title">모찌캐치 🍙</div>
+    <div class="coinbar" id="menuCoins">🪙 0 코인</div>
+    <button class="btn small ghost" id="bgmMenuBtn">🎵 BGM: 켜짐</button>
+
+    <div class="sec-title">📅 오늘의 챌린지</div>
+    <div id="dailyBox"></div>
+
+    <div class="sec-title">💕 내 캐릭터 고르기</div>
+    <div id="charRow"></div>
+
+    <div id="customPanel" class="hidden">
+      <div class="sec-title">🎨 색 고르기</div>
+      <div id="swatches"></div>
+      <div class="cp-row">
+        <input id="nameInput" maxlength="6" placeholder="이름 (6글자 이내)">
+        <button class="btn small" id="cpSave">완료! ✨</button>
+      </div>
+    </div>
+
+    <div class="sec-title">🎮 난이도</div>
+    <div id="diffRow"></div>
+
+    <button class="btn" id="startBtn">게임 시작</button>
+    <div class="best" id="bestMenu"></div>
+    <div class="hint">
+      ← → 또는 A D : 이동 · ↑ / W / Space : 점프<br>
+      모바일: 드래그로 이동, 위로 스와이프 or ⬆ 버튼으로 점프!<br>
+      간식 받기 · 💣 피하기 · 🪙 코인 모으기 · 파워업 챙기기<br>
+      버전 v4 (12-10)
+    </div>
+
+    <div class="sec-title">🏆 업적 <span id="achCount"></span></div>
+    <div id="achGrid"></div>
+    <button class="btn small ghost" id="resetBtn">🗑️ 기록 초기화</button>
+  </div>
+
+  <div class="screen center hidden" id="overScreen">
+    <div class="title" style="font-size:34px">게임 오버..</div>
+    <div class="big" id="finalScore">점수 0점</div>
+    <div class="stats">
+      <div id="statCombo">최고 콤보: 0</div>
+      <div id="statCoins">이번 코인: +0 🪙</div>
+      <div id="bestOver"></div>
+    </div>
+    <button class="btn" id="retryBtn">다시 하기!</button>
+    <button class="btn small ghost" id="menuBtn">메뉴로</button>
+  </div>
+
+  <div class="screen center hidden" id="pauseScreen">
+    <div class="title" style="font-size:32px">⏸ 일시정지</div>
+    <div class="subtitle">잠깐 쉬는 중…</div>
+    <button class="btn" id="resumeBtn">계속 하기 ▶</button>
+    <button class="btn small ghost" id="pauseMenuBtn">메뉴로</button>
+    <div class="hint">P 키 또는 Esc 로도 일시정지/해제할 수 있어</div>
+  </div>
+
+  <div id="rotateHint">
+    <div style="font-size:44px">📱</div>
+    <div style="font-size:18px;font-weight:900;color:#f08aa4">세로 모드로 돌려주세요!</div>
+    <div style="font-size:13px;color:#a08578">모찌캐치는 세로 화면에 최적화되어 있어요</div>
+  </div>
+
+  <div id="toast"></div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   모찌캐치 v2 — 캐릭터 선택 · 난이도 · 코인 · 파워업 · 점프 · 피버
+   ============================================================ */
+
+const LOGIC_W = 420, LOGIC_H = 680;
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const dpr = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = LOGIC_W * dpr;
+canvas.height = LOGIC_H * dpr;
+ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+const wrapEl = document.getElementById("wrap");
+const stage = document.getElementById("stage");
+function fitCanvas() {
+  // safe-area 패딩을 뺀 실제 콘텐츠 영역 기준으로 크기 계산
+  const cs = getComputedStyle(wrapEl);
+  const availW = wrapEl.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const availH = wrapEl.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const scale = Math.max(.3, Math.min(availW / LOGIC_W, availH / LOGIC_H));
+  canvas.style.width = LOGIC_W * scale + "px";
+  canvas.style.height = LOGIC_H * scale + "px";
+  stage.style.width = canvas.style.width;
+  stage.style.height = canvas.style.height;
+}
+window.addEventListener("resize", fitCanvas);
+fitCanvas();
+
+/* ================= 데이터 ================= */
+const FOODS = ["🍙", "🍓", "🍡", "🍪", "🍞", "🍎", "🥐", "🍩", "🍮"];
+const SPECIAL = { "🍰": 30, "🍮": 25 };
+
+const DIFFS = {
+  easy:   { label: "입문 🌱", hearts: 5, speed: 0.8,  bomb: 0.10, scoreMul: 1 },
+  normal: { label: "노말 🌸", hearts: 4, speed: 1.0,  bomb: 0.14, scoreMul: 1 },
+  hard:   { label: "하드 🔥", hearts: 3, speed: 1.25, bomb: 0.18, scoreMul: 1.5 },
+};
+
+const POWERUPS = [
+  { id: "magnet", emoji: "🧲", dur: 6, name: "간식 자석" },
+  { id: "shield", emoji: "🫧", dur: 0, name: "방패" },
+  { id: "slow",   emoji: "🐢", dur: 5, name: "느릿느릿" },
+  { id: "star",   emoji: "⭐", dur: 8, name: "점수 x2" },
+  { id: "heart",  emoji: "💖", dur: 0, name: "하트 +1" },
+];
+
+const CHARS = [
+  { id: "mochi",  name: "모찌",   color: "#ffffff", cost: 0,  perk: null,    desc: "균형 잡힌 기본 캐릭터" },
+  { id: "matcha", name: "말차",   color: "#e3f2dc", cost: 30, perk: "speed", desc: "이동 속도 +15%" },
+  { id: "ichigo", name: "이치고", color: "#ffe4ec", cost: 50, perk: "heart", desc: "하트 +1" },
+  { id: "soda",   name: "소다",   color: "#e0f2ff", cost: 80,  perk: "power", desc: "파워업 지속 +50%" },
+  { id: "kifu",   name: "키후",   color: "#fff3d6", cost: 110, perk: "lucky", desc: "코인 획득 +40%" },
+  { id: "mocha",  name: "모카",   color: "#e8d5c4", cost: 140, perk: "feverx", desc: "피버 시간 +3초" },
+  { id: "custom", name: "나",     color: "#fff3d6", cost: 0,   perk: null,    custom: true, desc: "색과 이름 직접 만들기" },
+];
+
+const SWATCH_COLORS = ["#ffffff", "#ffe4ec", "#e3f2dc", "#e0f2ff", "#fff3d6", "#f0e4ff", "#ffe8d6", "#e2f6ee"];
+
+const ACHS = [
+  { id: "first",    icon: "🍙", name: "처음 받아봄",   desc: "간식을 처음 받다",        check: s => s.stats.catches >= 1 },
+  { id: "catch100", icon: "🍱", name: "간식 중독자",   desc: "간식 100개 받기",         prog: s => Math.min(s.stats.catches, 100) + " / 100", check: s => s.stats.catches >= 100 },
+  { id: "catch500", icon: "👑", name: "간식 전설",     desc: "간식 500개 받기",         prog: s => Math.min(s.stats.catches, 500) + " / 500", check: s => s.stats.catches >= 500 },
+  { id: "coin100",  icon: "💰", name: "코인 수집가",   desc: "코인 100개 모으기",       prog: s => Math.min(s.stats.coinsEarned, 100) + " / 100", check: s => s.stats.coinsEarned >= 100 },
+  { id: "flyer5",   icon: "🍭", name: "하늘 사냥꾼",   desc: "하늘 간식 5개 잡기",      prog: s => Math.min(s.stats.flyers, 5) + " / 5", check: s => s.stats.flyers >= 5 },
+  { id: "power10",  icon: "🎁", name: "파워업 매니아", desc: "파워업 10개 사용",        prog: s => Math.min(s.stats.powers, 10) + " / 10", check: s => s.stats.powers >= 10 },
+  { id: "combo10",  icon: "🔥", name: "콤보 x10",      desc: "콤보 10 연속 달성",       check: (s, g) => g.bestCombo >= 10 },
+  { id: "combo30",  icon: "🌟", name: "콤보 x30",      desc: "콤보 30 연속 달성",       check: (s, g) => g.bestCombo >= 30 },
+  { id: "lv5",      icon: "🚀", name: "성장하는 모찌", desc: "한 판에서 Lv.5 도달",     check: (s, g) => g.level >= 5 },
+  { id: "fever20",  icon: "🌈", name: "피버 파티",     desc: "피버하는 동안 간식 20개 받기", prog: s => Math.min(s.stats.feverCatches, 20) + " / 20", check: s => s.stats.feverCatches >= 20 },
+  { id: "score3k",  icon: "💯", name: "3000점 달성",   desc: "한 판 3,000점 이상",     check: (s, g) => g.score >= 3000 },
+  { id: "score10k", icon: "🏅", name: "10000점 달성",  desc: "한 판 10,000점 이상",    check: (s, g) => g.score >= 10000 },
+  { id: "games10",  icon: "🎮", name: "단골손님",      desc: "게임 10판 플레이",         prog: s => Math.min(s.stats.games, 10) + " / 10", check: s => s.stats.games >= 10 },
+  { id: "allchars", icon: "💕", name: "전체 해금",     desc: "모든 캐릭터 해금",         prog: s => CHARS.filter(c => !c.custom && s.unlocked.includes(c.id)).length + " / " + CHARS.filter(c => !c.custom).length, check: s => CHARS.every(c => c.custom || s.unlocked.includes(c.id)) },
+  { id: "custom",   icon: "🎨", name: "패션 모찌",     desc: "나만의 캐릭터 만들기",     check: s => s.customUsed === true },
+];
+
+const LINES = {
+  food:    ["맛있다~😋", "야미!", "냠냠 😊", "고마워!", "더 필요해!", "츄~"],
+  special: ["와, 케이크!!🎂", "오늘 최고해~✨"],
+  coin:    ["코인!🪙", "용돈이야~"],
+  flyer:   ["잡았어!🍭", "하늘 간식~✨"],
+  power: { magnet: "모여라~🧲", shield: "방패!🫧", slow: "느릿느릿~🐢", star: "반짝반짝⭐", heart: "Heart +1!💖" },
+  hurt:  ["아야...💦", "안 보였어...", "Heart 아파💔"],
+  miss:  ["어, 떨어졌어...", "아쉽다...😢"],
+  block: ["방패가 지켜줬어!🫧"],
+  level: ["나는 성장했어!🚀", "레벨 업!🚀"],
+  fever: ["피버 타임!!🌈"],
+  idle:  ["라라라~♫", "좋은 날이다☁️", "...", "간식, 간식🍙", "심심하다~"],
+};
+const COMBO_LINES = { 10: "콤보 10!🔥", 20: "콤보 20!!✨", 30: "콤보 30!!!🌟", 50: "콤보 50!!!!👑" };
+
+/* ================= 세이브 ================= */
+let save;
+try {
+  save = JSON.parse(localStorage.getItem("mochi-catch-save")) || {};
+  save.best = save.best ?? (Number(localStorage.getItem("mochi-best")) || 0);
+} catch (_) { save = {}; }
+save.coins = save.coins ?? 0;
+save.unlocked = save.unlocked ?? ["mochi"];
+save.selected = save.selected ?? "mochi";
+save.custom = save.custom ?? { color: "#fff3d6", name: "모찌나" };
+save.diff = save.diff ?? "normal";
+save.bgm = save.bgm ?? true;
+save.ach = save.ach ?? [];
+save.customUsed = save.customUsed ?? false;
+save.stats = save.stats ?? {};
+for (const k of ["catches", "coinsEarned", "flyers", "powers", "feverCatches", "games"])
+  if (typeof save.stats[k] !== "number") save.stats[k] = 0;
+function persist() {
+  try { localStorage.setItem("mochi-catch-save", JSON.stringify(save)); }
+  catch (_) { /* 저장 불가 환경(프라이빗 모드 등): 세이브 없이 게임은 계속 */ }
+}
+
+const charDef = id => CHARS.find(c => c.id === id) || CHARS[0];
+const perkOf = id => charDef(id).perk;
+function activeChar() {
+  const c = charDef(save.selected);
+  return c.custom ? { ...c, color: save.custom.color, name: save.custom.name } : c;
+}
+function shadeColor(hex, p) {
+  hex = hex.replace("#", "");
+  if (hex.length === 3) hex = hex.split("").map(c => c + c).join("");
+  const n = parseInt(hex, 16);
+  let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  const tgt = p < 0 ? 0 : 255, a = Math.min(1, Math.abs(p));
+  r = Math.round((tgt - r) * a + r); g = Math.round((tgt - g) * a + g); b = Math.round((tgt - b) * a + b);
+  return `rgb(${r},${g},${b})`;
+}
+
+/* ================= DOM ================= */
+const $ = id => document.getElementById(id);
+const hud = $("hud"), scoreEl = $("scoreEl"), lvEl = $("lvEl"), coinEl = $("coinEl"),
+      heartsEl = $("heartsEl"), chipsEl = $("chipsEl"), lvFill = $("lvFill"), statusbar = $("statusbar"),
+      menuScreen = $("menuScreen"), overScreen = $("overScreen"), pauseScreen = $("pauseScreen"),
+      finalScore = $("finalScore"), statCombo = $("statCombo"), statCoins = $("statCoins"),
+      bestMenu = $("bestMenu"), bestOver = $("bestOver"), menuCoins = $("menuCoins"),
+      charRow = $("charRow"), customPanel = $("customPanel"), swatches = $("swatches"),
+      nameInput = $("nameInput"), diffRow = $("diffRow"), toastEl = $("toast"),
+      jumpBtn = $("jumpBtn");
+
+let toastTimer = null;
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1800);
+}
+
+/* ================= 오디오 ================= */
+let AC = null;
+function beep(freq, dur, type = "sine", vol = .18, slideTo = null) {
+  if (save.muted) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === "suspended") AC.resume();
+    const t = AC.currentTime;
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(g).connect(AC.destination);
+    o.start(t); o.stop(t + dur);
+  } catch (_) {}
+}
+const sfx = {
+  catch:   () => { beep(660, .09, "sine", .15); setTimeout(() => beep(880, .1, "sine", .15), 70); },
+  special: () => [660, 880, 1100].forEach((f, i) => setTimeout(() => beep(f, .1, "triangle", .16), i * 80)),
+  coin:    () => { beep(1180, .07, "square", .08); setTimeout(() => beep(1560, .09, "square", .08), 60); },
+  bomb:    () => beep(180, .35, "sawtooth", .22, 60),
+  miss:    () => beep(400, .2, "sine", .14, 180),
+  shield:  () => beep(500, .22, "sine", .14, 950),
+  jump:    () => beep(300, .12, "sine", .1, 620),
+  fever:   () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, .13, "triangle", .15), i * 90)),
+  level:   () => [700, 900, 1200].forEach((f, i) => setTimeout(() => beep(f, .12, "square", .07), i * 90)),
+  over:    () => [520, 420, 330, 220].forEach((f, i) => setTimeout(() => beep(f, .18, "triangle", .16), i * 140)),
+};
+$("mute").addEventListener("click", () => { save.muted = !save.muted; persist(); $("mute").textContent = save.muted ? "🔇" : "🔊"; });
+$("mute").textContent = save.muted ? "🔇" : "🔊";
+
+/* 모바일 진동 (지원하는 기기에서만) */
+const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (_) {} };
+
+/* ================= BGM (WebAudio 음악상자 루프) ================= */
+const BGM = {
+  bpm: 116,
+  prog: [   // C → G → Am → F → C → G → F → G (16.5초 루프)
+    [60, 64, 67, 72], [55, 59, 62, 67], [57, 60, 64, 69], [53, 57, 60, 65],
+    [60, 64, 67, 72], [55, 59, 62, 67], [53, 57, 60, 65], [55, 59, 62, 67],
+  ],
+  pat: [0, 1, 2, 3, 2, 1, 2, 3],   // 아르페지오 업&다운
+  timer: null, nextT: 0, step: 0,
+};
+const bgmNote = (m, t, type, vol, dur) => {
+  if (!AC) return;
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = type;
+  o.frequency.value = 440 * Math.pow(2, (m - 69) / 12);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(.0005, t + dur);
+  o.connect(g).connect(AC.destination);
+  o.start(t); o.stop(t + dur + .05);
+};
+function bgmSchedule() {
+  if (!AC || !save.bgm) return;
+  const eighth = 60 / BGM.bpm / 2;
+  while (BGM.nextT < AC.currentTime + .18) {
+    const i = BGM.step % 64;
+    const ch = BGM.prog[(i / 8) | 0];
+    bgmNote(ch[BGM.pat[i % 8]], BGM.nextT, "sine", .055, .3);
+    if (i % 8 === 0) bgmNote(ch[0] - 12, BGM.nextT, "triangle", .045, .55);  // 낮은 베이스
+    BGM.nextT += eighth;
+    BGM.step++;
+  }
+}
+function ensureBgm() {
+  if (save.bgm === false) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === "suspended") AC.resume();
+  } catch (_) { return; }
+  if (!BGM.timer) {
+    BGM.nextT = AC.currentTime + .1;
+    BGM.step = 0;
+    BGM.timer = setInterval(bgmSchedule, 60);
+  }
+}
+function stopBgm() {
+  if (BGM.timer) { clearInterval(BGM.timer); BGM.timer = null; }
+}
+function updateBgmBtns() {
+  $("bgmBtn").classList.toggle("off", !save.bgm);
+  $("bgmMenuBtn").textContent = save.bgm ? "🎵 BGM: 켜짐" : "🔇 BGM: 꺼짐";
+}
+function toggleBgm() {
+  save.bgm = !save.bgm;
+  persist();
+  save.bgm ? ensureBgm() : stopBgm();
+  updateBgmBtns();
+  beep(save.bgm ? 880 : 300, .07, "sine", .12);
+}
+$("bgmBtn").addEventListener("click", toggleBgm);
+$("bgmMenuBtn").addEventListener("click", toggleBgm);
+updateBgmBtns();
+/* 첫 사용자 조작 시 BGM 자동 시작 (브라우저 오디오 정책 대응) */
+window.addEventListener("pointerdown", () => ensureBgm(), { once: true });
+
+/* ================= 게임 상태 ================= */
+const G = {
+  screen: "menu", t: 0,
+  score: 0, hearts: 3, maxHearts: 4, combo: 0, bestCombo: 0,
+  level: 1, time: 0, spawnT: 0, flyT: 8,
+  items: [], popups: [], parts: [],
+  fx: { magnet: 0, slow: 0, star: 0, shield: false },
+  fever: 0, nextFever: 30, confT: 0,
+  shake: 0, flash: 0, hurtT: 0, runCoins: 0, flyHint: false, paused: false,
+  bubble: { text: "", t: 0 }, idleT: 0,
+};
+const player = { x: LOGIC_W / 2, tx: LOGIC_W / 2, y: 0, vy: 0, mood: "idle", moodT: 0, bounce: 0 };
+
+/* ================= 입력 ================= */
+const keys = {};
+window.addEventListener("keydown", e => {
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "Space", "KeyA", "KeyD", "KeyW"].includes(e.code)) e.preventDefault();
+  keys[e.code] = true;
+  if (G.screen === "play") {
+    if (e.code === "KeyP" || e.code === "Escape") { setPaused(!G.paused); return; }
+    if (!G.paused && (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space")) jump();
+  } else if (e.code === "Space" || e.code === "Enter") {
+    startGame();
+  }
+});
+window.addEventListener("keyup", e => keys[e.code] = false);
+
+function pointerX(e) {
+  const r = canvas.getBoundingClientRect();
+  const cx = (e.touches ? e.touches[0].clientX : e.clientX);
+  return (cx - r.left) / r.width * LOGIC_W;
+}
+let pDown = null;
+canvas.addEventListener("pointerdown", e => {
+  pDown = { x: e.clientX, y: e.clientY, t: performance.now() };
+  if (G.screen === "play" && !G.paused) player.tx = pointerX(e);
+});
+canvas.addEventListener("pointermove", e => { if (pDown && G.screen === "play" && !G.paused) player.tx = pointerX(e); });
+window.addEventListener("pointerup", e => {
+  if (pDown && G.screen === "play") {
+    const dy = e.clientY - pDown.y, dt = performance.now() - pDown.t;
+    if (dy < -40 && dt < 400) jump();           // 위로 스와이프 = 점프
+  }
+  pDown = null;
+});
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+jumpBtn.addEventListener("pointerdown", e => { e.stopPropagation(); jump(); });
+
+function jump() {
+  if (G.screen !== "play" || G.paused || player.y > 0.5) return;
+  player.vy = -540;
+  sfx.jump();
+}
+
+/* ================= 화면 전환 ================= */
+function startGame() {
+  const d = DIFFS[save.diff] || DIFFS.normal;
+  G.screen = "play";
+  G.score = 0; G.maxHearts = d.hearts + (perkOf(save.selected) === "heart" ? 1 : 0); G.hearts = G.maxHearts;
+  G.combo = 0; G.bestCombo = 0; G.level = 1; G.time = 0; G.spawnT = .6; G.flyT = 9;
+  G.items = []; G.popups = []; G.parts = [];
+  G.fx = { magnet: 0, slow: 0, star: 0, shield: false };
+  G.fever = 0; G.nextFever = 30; G.shake = 0; G.flash = 0; G.hurtT = 0; G.runCoins = 0; G.flyHint = false; G.paused = false;
+  G.bubble = { text: "", t: 0 }; G.idleT = 0;
+  save.stats.games++; todayAdd("games", 1); persist();
+  player.x = player.tx = LOGIC_W / 2; player.y = 0; player.vy = 0; player.mood = "idle";
+  menuScreen.classList.add("hidden");
+  overScreen.classList.add("hidden");
+  pauseScreen.classList.add("hidden");
+  hud.style.display = "block";
+  jumpBtn.style.display = "block";
+  syncHud();
+  beep(700, .08, "sine", .12);
+  ensureBgm();
+  say("출발! 🍙", 1.5);
+}
+function toMenu() {
+  G.screen = "menu";
+  G.paused = false;
+  if (AC) { try { AC.resume(); } catch (_) {} }   // 일시정지 중 멈췄던 BGM 복귀
+  hud.style.display = "none";
+  jumpBtn.style.display = "none";
+  overScreen.classList.add("hidden");
+  pauseScreen.classList.add("hidden");
+  menuScreen.classList.remove("hidden");
+  persist();          // abandoned run의 스탯도 저장
+  refreshMenu();
+}
+function setPaused(p) {
+  if (G.screen !== "play") return;
+  G.paused = p;
+  pauseScreen.classList.toggle("hidden", !p);
+  if (AC) { try { p ? AC.suspend() : AC.resume(); } catch (_) {} }   // 일시정지 때 BGM도 멈춤
+  if (!p) last = performance.now();   // 일시정지 동안 흐른 시간 무시
+}
+function gameOver() {
+  G.screen = "over";
+  sfx.over(); buzz(200);
+  const isRecord = G.score > save.best;
+  if (isRecord) { save.best = G.score; try { localStorage.setItem("mochi-best", String(save.best)); } catch (_) {} }
+  persist();
+  checkAch();
+  finalScore.textContent = "점수 " + G.score + "점";
+  statCombo.textContent = "최고 콤보: " + G.bestCombo + "연속";
+  statCoins.textContent = "이번에 번 코인: +" + G.runCoins + " 🪙";
+  bestOver.textContent = "최고 기록: " + save.best + "점" + (isRecord && G.score > 0 ? " 🎉 신기록!" : "");
+  jumpBtn.style.display = "none";
+  setTimeout(() => overScreen.classList.remove("hidden"), 450);
+}
+$("startBtn").addEventListener("click", startGame);
+$("retryBtn").addEventListener("click", startGame);
+$("menuBtn").addEventListener("click", toMenu);
+$("homeBtn").addEventListener("click", toMenu);
+$("pauseBtn").addEventListener("click", () => setPaused(!G.paused));
+$("resumeBtn").addEventListener("click", () => setPaused(false));
+$("pauseMenuBtn").addEventListener("click", () => { G.paused = false; pauseScreen.classList.add("hidden"); toMenu(); });
+$("resetBtn").addEventListener("click", () => {
+  if (!confirm("정말 초기화할까요?\n코인·캐릭터·업적·최고 점수가 모두 사라져요.")) return;
+  try {
+    localStorage.removeItem("mochi-catch-save");
+    localStorage.removeItem("mochi-best");
+  } catch (_) {}
+  location.reload();
+});
+
+let lastLvPct = -1;
+function syncHud() {
+  const scoreTxt = G.score.toLocaleString("ko-KR");
+  if (scoreEl.textContent !== scoreTxt) {
+    scoreEl.textContent = scoreTxt;
+    scoreEl.classList.remove("pop");
+    void scoreEl.offsetWidth;          // 애니메이션 재시작
+    scoreEl.classList.add("pop");
+  }
+  lvEl.textContent = G.level;
+  const pct = Math.round((G.time % 20) / 20 * 100);   // 다음 레벨까지 진행률
+  if (pct !== lastLvPct) { lastLvPct = pct; lvFill.style.width = pct + "%"; }
+  coinEl.textContent = "🪙 " + save.coins;
+  heartsEl.textContent = "❤️".repeat(Math.max(0, G.hearts)) + "🤍".repeat(Math.max(0, G.maxHearts - G.hearts));
+  let s = "";
+  if (G.fever > 0)     s += "<span>🌈 " + Math.ceil(G.fever) + "s</span>";
+  if (G.combo >= 3)    s += "<span>🔥 " + G.combo + "</span>";
+  if (G.fx.shield)     s += "<span>🫧</span>";
+  if (G.fx.magnet > 0) s += "<span>🧲 " + Math.ceil(G.fx.magnet) + "s</span>";
+  if (G.fx.slow > 0)   s += "<span>🐢 " + Math.ceil(G.fx.slow) + "s</span>";
+  if (G.fx.star > 0)   s += "<span>⭐ " + Math.ceil(G.fx.star) + "s</span>";
+  if (chipsEl.innerHTML !== s) chipsEl.innerHTML = s;
+  statusbar.classList.toggle("fever", G.fever > 0);
+}
+
+/* ================= 메뉴: 캐릭터 & 난이도 ================= */
+function drawCharPreview(cvs, color, mood = "idle") {
+  const c = cvs.getContext("2d");
+  c.setTransform(2, 0, 0, 2, 0, 0);
+  c.clearRect(0, 0, 60, 60);
+  drawMochi(c, 30, 33, { color, mood, scale: 0.62 });
+}
+
+function buildCharRow() {
+  charRow.innerHTML = "";
+  for (const c of CHARS) {
+    const unlocked = c.custom || save.unlocked.includes(c.id);
+    const chip = document.createElement("div");
+    chip.className = "chip" + (save.selected === c.id ? " sel" : "") + (unlocked ? "" : " locked");
+    const cvs = document.createElement("canvas");
+    cvs.width = 120; cvs.height = 120;
+    const color = c.custom ? save.custom.color : c.color;
+    drawCharPreview(cvs, color, save.selected === c.id ? "happy" : "idle");
+    chip.appendChild(cvs);
+    const nm = document.createElement("div");
+    nm.className = "cn";
+    nm.textContent = c.custom ? save.custom.name : c.name;
+    chip.appendChild(nm);
+    const pd = document.createElement("div");
+    pd.className = "cp"; pd.textContent = c.desc;
+    chip.appendChild(pd);
+    if (!unlocked) {
+      const cc = document.createElement("div");
+      cc.className = "cc"; cc.textContent = "🔒 " + c.cost + "코인";
+      chip.appendChild(cc);
+    }
+    chip.addEventListener("click", () => {
+      if (save.selected === c.id && !c.custom) { /* 이미 선택됨 */ }
+      if (unlocked) {
+        save.selected = c.id; persist();
+        buildCharRow();
+        customPanel.classList.toggle("hidden", !c.custom);
+        if (c.custom) { nameInput.value = save.custom.name; markSwatch(); }
+        beep(800, .06, "sine", .1);
+      } else if (save.coins >= c.cost) {
+        save.coins -= c.cost;
+        save.unlocked.push(c.id); persist();
+        save.selected = c.id; persist();
+        toast(c.name + " 해금! 🎉");
+        sfx.special();
+        buildCharRow(); refreshMenu();
+        customPanel.classList.toggle("hidden", !c.custom);
+        setTimeout(checkAch, 1200);
+      } else {
+        toast("코인이 " + (c.cost - save.coins) + "개 부족해요! 🪙");
+      }
+    });
+    charRow.appendChild(chip);
+  }
+}
+
+function buildSwatches() {
+  swatches.innerHTML = "";
+  for (const col of SWATCH_COLORS) {
+    const s = document.createElement("div");
+    s.className = "sw"; s.style.background = col;
+    s.addEventListener("click", () => { save.custom.color = col; persist(); markSwatch(); buildCharRow(); });
+    swatches.appendChild(s);
+  }
+  markSwatch();
+}
+function markSwatch() {
+  [...swatches.children].forEach((s, i) => s.classList.toggle("sel", SWATCH_COLORS[i] === save.custom.color));
+}
+$("cpSave").addEventListener("click", () => {
+  const n = nameInput.value.trim();
+  save.custom.name = n || "모찌나";
+  save.customUsed = true;
+  nameInput.value = save.custom.name;
+  persist(); buildCharRow();
+  toast(save.custom.name + " 저장 완료! ✨");
+  beep(900, .08, "sine", .12);
+  setTimeout(checkAch, 1200);   // 저장 토스트 보여준 뒤 업적 토스트
+});
+
+function buildDiffRow() {
+  diffRow.innerHTML = "";
+  for (const [id, d] of Object.entries(DIFFS)) {
+    const b = document.createElement("button");
+    b.className = "diff" + (save.diff === id ? " sel" : "");
+    b.textContent = d.label;
+    b.addEventListener("click", () => { save.diff = id; persist(); buildDiffRow(); beep(700, .05, "sine", .1); });
+    diffRow.appendChild(b);
+  }
+}
+
+function refreshMenu() {
+  menuCoins.textContent = "🪙 " + save.coins + " 코인";
+  bestMenu.textContent = save.best > 0 ? "최고 기록: " + save.best + "점" : "";
+  buildCharRow(); buildDiffRow(); buildAchGrid(); refreshDailyUI(); buildSwatches();
+}
+refreshMenu();
+
+/* ================= 이펙트 ================= */
+function popup(x, y, text, color = "#f08aa4") { G.popups.push({ x, y, text, color, t: 0 }); }
+function burst(x, y, color, n = 10) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, s = 60 + Math.random() * 140;
+    G.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 60, t: 0, life: .5 + Math.random() * .4, color, r: 2 + Math.random() * 3 });
+  }
+}
+/* 대사 말풍선 */
+function say(text, dur = 1.7) { G.bubble.text = text; G.bubble.t = dur; G.idleT = 0; }
+
+/* ================= 업적 (Achievements) ================= */
+const achQueue = [];
+let achPumpTimer = null;
+function checkAch() {
+  let changed = false;
+  for (const a of ACHS) {
+    if (!save.ach.includes(a.id) && a.check(save, G)) {
+      save.ach.push(a.id);
+      achQueue.push(a);
+      changed = true;
+    }
+  }
+  if (changed) { persist(); pumpAch(); }
+}
+function pumpAch() {
+  if (achPumpTimer || !achQueue.length) return;
+  const a = achQueue.shift();
+  toast("🏆 업적 달성: " + a.name + "!");
+  sfx.special();
+  if (G.screen === "play") {
+    burst(LOGIC_W / 2, LOGIC_H / 2 - 20, "#ffd27a", 18);
+    say("업적 취득! 🏆", 1.6);
+  }
+  buildAchGrid();
+  achPumpTimer = setTimeout(() => { achPumpTimer = null; pumpAch(); }, 2100);
+}
+function buildAchGrid() {
+  const grid = $("achGrid");
+  grid.innerHTML = "";
+  for (const a of ACHS) {
+    const got = save.ach.includes(a.id);
+    const d = document.createElement("div");
+    d.className = "ach" + (got ? "" : " locked");
+    d.title = a.name + ": " + a.desc + (got ? " ✅" : a.prog ? " (진행: " + a.prog(save) + ")" : " (미달성)");
+    d.innerHTML = '<div class="ai">' + a.icon + '</div><div class="an">' + a.name + '</div>';
+    if (!got && a.prog) {
+      const pr = document.createElement("div");
+      pr.className = "ap";
+      pr.textContent = a.prog(save);
+      d.appendChild(pr);
+    }
+    grid.appendChild(d);
+  }
+  $("achCount").textContent = save.ach.length + " / " + ACHS.length;
+}
+
+/* ================= 데일리 챌린지 ================= */
+const DAILIES = [
+  { id: "d_catch50", icon: "🍙", text: "오늘 간식 50개 받기",        key: "catches",      target: 50,   reward: 20 },
+  { id: "d_coin30",  icon: "🪙", text: "오늘 코인 30개 모으기",      key: "coinsEarned",  target: 30,   reward: 20 },
+  { id: "d_combo20", icon: "🔥", text: "오늘 콤보 20 도달",          key: "combo",        target: 20,   reward: 25 },
+  { id: "d_flyer2",  icon: "🍭", text: "오늘 하늘 간식 2개 잡기",    key: "flyers",       target: 2,    reward: 25 },
+  { id: "d_fever10", icon: "🌈", text: "오늘 피버하는 동안 간식 10개 받기", key: "feverCatches", target: 10, reward: 25 },
+  { id: "d_games3",  icon: "🎮", text: "오늘 게임 3판 플레이",       key: "games",        target: 3,    reward: 15 },
+  { id: "d_score2k", icon: "💯", text: "오늘 한 판 2,000점",         key: "score",        target: 2000, reward: 30 },
+];
+function todayStr() { const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
+function pickDaily() {
+  const t = todayStr();
+  let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return DAILIES[h % DAILIES.length];
+}
+function ensureToday() {
+  const t = todayStr();
+  if (!save.today || save.today.date !== t || !save.today.prog) {
+    save.today = {
+      date: t, id: pickDaily().id, done: false,
+      prog: { catches: 0, coinsEarned: 0, flyers: 0, feverCatches: 0, games: 0, combo: 0, score: 0 },
+    };
+    persist();
+  }
+}
+function todayAdd(key, n) { ensureToday(); save.today.prog[key] = (save.today.prog[key] || 0) + n; }
+function todayMax(key, n) { ensureToday(); if (n > (save.today.prog[key] || 0)) save.today.prog[key] = n; }
+function checkDaily() {
+  ensureToday();
+  if (save.today.done) return;
+  const d = DAILIES.find(x => x.id === save.today.id);
+  if (!d) return;
+  if ((save.today.prog[d.key] || 0) >= d.target) {
+    save.today.done = true;
+    save.coins += d.reward;
+    persist();
+    toast("📅 오늘의 챌린지 달성! +" + d.reward + " 코인");
+    sfx.special();
+    if (G.screen === "play") {
+      burst(LOGIC_W / 2, LOGIC_H / 2 - 40, "#a8e6cf", 16);
+      say("오늘의 미션 완료! 📅", 1.8);
+    }
+  }
+}
+function refreshDailyUI() {
+  ensureToday();
+  const d = DAILIES.find(x => x.id === save.today.id);
+  const box = $("dailyBox");
+  if (!d) { box.innerHTML = ""; return; }
+  const val = Math.min(save.today.prog[d.key] || 0, d.target);
+  const done = save.today.done;
+  box.innerHTML = '<div class="daily' + (done ? " done" : "") + '">' +
+    '<span class="di">' + d.icon + '</span>' +
+    '<span class="dt">' + d.text + " (+" + d.reward + "🪙)</span>" +
+    '<span class="dp">' + (done ? "달성! ✅" : val + " / " + d.target) + "</span></div>";
+}
+
+/* ================= 아이템 생성 ================= */
+function pickPower() {
+  // 상태에 따라 가중치 조절: 하트 가득/방패 이미 끼면 거의 안 나옴
+  const pool = [];
+  for (const p of POWERUPS) {
+    let w = 1;
+    if (p.id === "heart") w = G.hearts >= G.maxHearts ? 0.15 : 1;
+    if (p.id === "shield") w = G.fx.shield ? 0.2 : 1;
+    for (let i = 0; i < Math.round(w * 10); i++) pool.push(p);
+  }
+  return pool[(Math.random() * pool.length) | 0];
+}
+function spawnItem() {
+  const d = DIFFS[save.diff] || DIFFS.normal;
+  // 피버 중엔 폭탄 0, 레벨 오를수록 폭탄 조금씩 증가 (상한 24%)
+  const bombC = G.fever > 0 ? 0 : Math.min(.24, d.bomb + (G.level - 1) * .006);
+  const r = Math.random();
+  let it;
+  if (r < bombC) {
+    it = { emoji: "💣", bomb: true };
+  } else if (r < bombC + 0.07) {
+    it = { emoji: "🪙", coin: true };
+  } else if (r < bombC + 0.12) {
+    const p = pickPower();
+    it = { emoji: p.emoji, power: p };
+  } else {
+    it = { emoji: Math.random() < .08 ? "🍰" : FOODS[(Math.random() * FOODS.length) | 0] };
+  }
+  G.items.push({
+    ...it,
+    x: 40 + Math.random() * (LOGIC_W - 80),
+    y: -40,
+    speed: (120 + G.level * 14 + Math.random() * 50) * d.speed,
+    rot: (Math.random() - .5) * .5,
+    rotV: (Math.random() - .5) * 2,
+    wobble: Math.random() * Math.PI * 2,
+  });
+}
+function spawnFlyer() {
+  const fromLeft = Math.random() < .5;
+  if (!G.flyHint) {
+    G.flyHint = true;
+    popup(LOGIC_W / 2, LOGIC_H / 2 - 100, "🍭 온다! 점프해서 잡아봐! (↑)", "#f7a93d");
+  }
+  G.items.push({
+    emoji: "🍭", flying: true,
+    x: fromLeft ? -36 : LOGIC_W + 36,
+    y: LOGIC_H - 175,
+    vx: (fromLeft ? 1 : -1) * (150 + Math.random() * 70 + G.level * 5),
+    speed: 0, rot: 0, rotV: 1.5, wobble: 0,
+  });
+}
+
+/* ================= 파워업 적용 ================= */
+function applyPower(p) {
+  const durMul = perkOf(save.selected) === "power" ? 1.5 : 1;
+  save.stats.powers++;
+  if (p.id === "shield") {
+    if (G.fx.shield) {                       // 이미 방패면 코인으로 변환
+      G.runCoins += 5; save.coins += 5; persist();
+      popup(player.x, LOGIC_H - 160, "🫧 이미 방패! +5 코인", "#d9a13b");
+      sfx.coin();
+      say("이미 방패란 말이야!", 1.4);
+    } else {
+      G.fx.shield = true;
+      popup(player.x, LOGIC_H - 160, "🫧 방패 생김!", "#7ab8e8");
+      sfx.special();
+      say(LINES.power.shield, 1.4);
+    }
+  } else if (p.id === "heart") {
+    if (G.hearts >= G.maxHearts) {           // 하트 가득이면 점수로 변환
+      G.score += 15;
+      popup(player.x, LOGIC_H - 160, "💖 하트 가득! +15점", "#f08aa4");
+      sfx.catch();
+      say("Heart가 가득해! 💖", 1.4);
+    } else {
+      G.hearts++;
+      popup(player.x, LOGIC_H - 160, "💖 하트 +1!", "#f08aa4");
+      sfx.special();
+      say(LINES.power.heart, 1.4);
+    }
+  } else {
+    G.fx[p.id] = p.dur * durMul;
+    popup(player.x, LOGIC_H - 160, p.emoji + " " + p.name + "!", "#f7a93d");
+    sfx.special();
+    say(LINES.power[p.id], 1.5);
+  }
+  syncHud();
+}
+
+/* ================= 하트 감소 ================= */
+function loseHeart(kind) {
+  if (G.hurtT > 0) return;
+  if (G.fx.shield) {                       // 방패가 전부 막아줌
+    G.fx.shield = false;
+    G.hurtT = .6;
+    popup(player.x, LOGIC_H - 170, "🫧 방패가 막아줬어!", "#7ab8e8");
+    burst(player.x, LOGIC_H - 100, "#bfe3ff", 12);
+    sfx.shield(); buzz(50);
+    say(LINES.block[0], 1.6);
+    syncHud();
+    return;
+  }
+  G.hearts--; G.combo = 0; G.hurtT = .9; G.flash = 1;
+  player.mood = "hurt"; player.moodT = .9;
+  if (kind === "bomb") { G.shake = 1; sfx.bomb(); buzz(140); burst(player.x, LOGIC_H - 110, "#666", 16); say(LINES.hurt[(Math.random() * LINES.hurt.length) | 0], 1.6); }
+  else { sfx.miss(); buzz(60); say(LINES.miss[(Math.random() * LINES.miss.length) | 0], 1.6); }
+  syncHud();
+  if (G.hearts <= 0) gameOver();
+}
+
+/* ================= 업데이트 ================= */
+function startFever() {
+  G.fever = 10 + (perkOf(save.selected) === "feverx" ? 3 : 0); G.nextFever = G.time + 50;
+  sfx.fever(); buzz(40);
+  say(LINES.fever[0], 2);
+  popup(LOGIC_W / 2, LOGIC_H / 2 - 80, "🌈 FEVER TIME! 🌈", "#f77696");
+  for (let i = 0; i < 3; i++) burst(Math.random() * LOGIC_W, 100 + Math.random() * 200, ["#ffb7c5", "#ffe08a", "#a8e6cf", "#a0d8ff"][i % 4], 14);
+}
+
+function update(dt) {
+  G.t += dt;
+  if (G.screen !== "play") return;
+
+  G.time += dt;
+  if (G.hurtT > 0) G.hurtT -= dt;
+  if (G.bubble.t > 0) G.bubble.t -= dt;
+  G.idleT += dt;
+  if (G.idleT > 8 && G.bubble.t <= 0) {     // 한산할 때 혼잣말
+    G.idleT = 0;
+    if (Math.random() < .55) say(LINES.idle[(Math.random() * LINES.idle.length) | 0], 2);
+  }
+
+  const lv = 1 + Math.floor(G.time / 20);
+  if (lv > G.level) {
+    G.level = lv; sfx.level();
+    popup(LOGIC_W / 2, LOGIC_H / 2 - 60, "LEVEL UP! ✨", "#f7a93d");
+    say(LINES.level[(Math.random() * LINES.level.length) | 0]);
+    syncHud();
+  }
+
+  // 피버
+  if (G.fever > 0) {
+    G.fever -= dt;
+    G.confT -= dt;
+    if (G.confT <= 0) {
+      G.confT = .18;
+      G.parts.push({ x: Math.random() * LOGIC_W, y: -10, vx: (Math.random() - .5) * 60, vy: 120 + Math.random() * 120, t: 0, life: 2.2, color: ["#ffb7c5", "#ffe08a", "#a8e6cf", "#a0d8ff", "#d7c4ff"][(Math.random() * 5) | 0], r: 3 + Math.random() * 3 });
+    }
+    if (G.fever <= 0) { popup(LOGIC_W / 2, LOGIC_H / 2 - 80, "피버 종료～", "#b98a9a"); syncHud(); }
+  } else if (G.time >= G.nextFever) startFever();
+
+  // 하늘 간식 (점프해서 잡기)
+  G.flyT -= dt;
+  if (G.flyT <= 0) { spawnFlyer(); G.flyT = 9 + Math.random() * 6; }
+
+  // 스폰
+  G.spawnT -= dt;
+  if (G.spawnT <= 0) {
+    spawnItem();
+    let base = Math.max(.45, 1.15 - G.level * .07) * (.7 + Math.random() * .6);
+    if (G.fever > 0) base *= .5;
+    G.spawnT = base;
+  }
+
+  // 파워업 타이머
+  for (const k of ["magnet", "slow", "star"]) if (G.fx[k] > 0) G.fx[k] = Math.max(0, G.fx[k] - dt);
+
+  // 플레이어 이동 & 점프
+  const kbSpeed = 420 * (perkOf(save.selected) === "speed" ? 1.15 : 1);
+  if (keys.ArrowLeft || keys.KeyA) player.tx -= kbSpeed * dt;
+  if (keys.ArrowRight || keys.KeyD) player.tx += kbSpeed * dt;
+  player.tx = Math.max(36, Math.min(LOGIC_W - 36, player.tx));
+  player.x += (player.tx - player.x) * Math.min(1, dt * 14);
+  player.bounce += dt * 8;
+  if (player.y < 0 || player.vy !== 0) {
+    player.vy += 1600 * dt;
+    player.y += player.vy * dt;
+    if (player.y >= 0) { player.y = 0; player.vy = 0; }
+  }
+  if (player.moodT > 0) { player.moodT -= dt; if (player.moodT <= 0) player.mood = "idle"; }
+
+  // 간식 이동 & 충돌
+  const py = LOGIC_H - 90 + player.y;
+  for (let i = G.items.length - 1; i >= 0; i--) {
+    const it = G.items[i];
+
+    if (it.flying) {
+      it.x += it.vx * dt;
+      it.rot += it.rotV * dt;
+      if (Math.random() < dt * 8) G.parts.push({ x: it.x, y: it.y, vx: 0, vy: 20, t: 0, life: .5, color: "#ffe08a", r: 2 });
+      if (it.x < -60 || it.x > LOGIC_W + 60) { G.items.splice(i, 1); continue; }
+    } else {
+      const slowMul = G.fx.slow > 0 ? .5 : 1;
+      it.y += it.speed * slowMul * dt;
+      it.wobble += dt * 5;
+      it.x += Math.sin(it.wobble) * 22 * dt;
+      it.rot += it.rotV * dt;
+      // 자석
+      if (G.fx.magnet > 0 && !it.bomb) {
+        const dx = player.x - it.x, dy = py - it.y;
+        if (dx * dx + dy * dy < 230 * 230) {
+          it.x += dx * Math.min(1, dt * 5);
+          it.y += dy * Math.min(1, dt * 5);
+        }
+      }
+    }
+
+    const dx = it.x - player.x, dy = it.y - py;
+    const rad = it.flying ? 58 : 46;         // 하늘 간식은 판정 조금 넓게
+    if (dx * dx + dy * dy < rad * rad) {
+      G.items.splice(i, 1);
+      if (it.bomb) { loseHeart("bomb"); continue; }
+      if (it.flying) {
+        const mult = scoreMult();
+        const gain = Math.round(40 * mult);
+        const fCoin = perkOf(save.selected) === "lucky" ? 4 : 3;
+        G.score += gain; G.runCoins += fCoin; save.coins += fCoin;
+        save.stats.flyers++; save.stats.coinsEarned += fCoin;
+        todayAdd("flyers", 1);
+        todayMax("score", G.score);
+        persist();
+        player.mood = "happy"; player.moodT = .5;
+        popup(it.x, py - 70, "🍭 하늘 간식! +" + gain, "#f7a93d");
+        burst(it.x, it.y, "#ffe08a", 16);
+        sfx.special(); buzz(40);
+        say(LINES.flyer[(Math.random() * LINES.flyer.length) | 0]);
+        syncHud(); continue;
+      }
+      if (it.coin) {
+        const coinGain = perkOf(save.selected) === "lucky" ? 7 : 5;
+        G.runCoins += coinGain; save.coins += coinGain;
+        save.stats.coinsEarned += coinGain;
+        todayAdd("coinsEarned", coinGain);
+        persist();
+        player.mood = "happy"; player.moodT = .4;
+        popup(it.x, py - 55, "+" + coinGain + " 🪙", "#d9a13b");
+        burst(it.x, py - 30, "#ffe08a", 8);
+        sfx.coin(); buzz(15);
+        if (Math.random() < .5) say(LINES.coin[(Math.random() * LINES.coin.length) | 0], 1.4);
+        syncHud(); continue;
+      }
+      if (it.power) {
+        player.mood = "happy"; player.moodT = .4;
+        applyPower(it.power); continue;
+      }
+      // 일반 간식
+      const gain = Math.round((SPECIAL[it.emoji] || 10) * scoreMult());
+      G.score += gain; G.combo++;
+      G.bestCombo = Math.max(G.bestCombo, G.combo);
+      save.stats.catches++;
+      if (G.fever > 0) save.stats.feverCatches++;
+      todayAdd("catches", 1);
+      if (G.fever > 0) todayAdd("feverCatches", 1);
+      todayMax("score", G.score);
+      todayMax("combo", G.combo);
+      persist();
+      player.mood = "happy"; player.moodT = .45;
+      popup(it.x, py - 50, "+" + gain + (scoreMult() > 1 ? " ✨" : ""), SPECIAL[it.emoji] ? "#f7a93d" : "#f08aa4");
+      burst(it.x, py - 30, SPECIAL[it.emoji] ? "#ffd27a" : "#ffc2d1", SPECIAL[it.emoji] ? 16 : 8);
+      SPECIAL[it.emoji] ? sfx.special() : sfx.catch();
+      buzz(SPECIAL[it.emoji] ? 25 : 12);
+      if (SPECIAL[it.emoji]) say(LINES.special[(Math.random() * LINES.special.length) | 0]);
+      else if (Math.random() < .3) say(LINES.food[(Math.random() * LINES.food.length) | 0], 1.4);
+      if (COMBO_LINES[G.combo]) say(COMBO_LINES[G.combo], 1.8);   // 콤보 마일스톤이 우선
+      syncHud(); continue;
+    }
+
+    if (!it.flying && it.y > LOGIC_H + 30) {
+      G.items.splice(i, 1);
+      if (!it.bomb && !it.coin && !it.power) loseHeart("miss");
+    }
+  }
+
+  // 이펙트
+  for (let i = G.popups.length - 1; i >= 0; i--) {
+    const p = G.popups[i]; p.t += dt; p.y -= 40 * dt;
+    if (p.t > 1) G.popups.splice(i, 1);
+  }
+  for (let i = G.parts.length - 1; i >= 0; i--) {
+    const p = G.parts[i]; p.t += dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.t < p.life - .8) p.vy += 300 * dt;
+    if (p.t > p.life) G.parts.splice(i, 1);
+  }
+  if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 2.2);
+  if (G.flash > 0) G.flash = Math.max(0, G.flash - dt * 2);
+  syncHud();
+  checkAch();
+  checkDaily();
+}
+
+function scoreMult() {
+  const d = DIFFS[save.diff] || DIFFS.normal;
+  let m = d.scoreMul;
+  m *= Math.min(8, 1 + Math.floor(G.combo / 5));   // 콤보 배율 상한 x8
+  if (G.fx.star > 0) m *= 2;
+  if (G.fever > 0) m *= 2;
+  return m;
+}
+
+/* ================= 그리기 ================= */
+function drawBackground() {
+  const sky = ctx.createLinearGradient(0, 0, 0, LOGIC_H);
+  sky.addColorStop(0, "#bfe3ff"); sky.addColorStop(.55, "#e7f4ff"); sky.addColorStop(1, "#fdf1e0");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, LOGIC_W, LOGIC_H);
+
+  if (G.fever > 0) {  // 피버: 무지개 물결
+    ctx.globalAlpha = .18 + Math.sin(G.t * 6) * .06;
+    const hues = [0, 40, 120, 200, 280];
+    hues.forEach((h, i) => {
+      ctx.fillStyle = `hsl(${(h + G.t * 60) % 360}, 80%, 70%)`;
+      ctx.fillRect(0, i * LOGIC_H / 5, LOGIC_W, LOGIC_H / 5);
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  ctx.fillStyle = "rgba(255, 236, 170, .9)";
+  ctx.beginPath(); ctx.arc(LOGIC_W - 70, 80, 34, 0, 7); ctx.fill();
+  ctx.fillStyle = "rgba(255, 236, 170, .35)";
+  ctx.beginPath(); ctx.arc(LOGIC_W - 70, 80, 48, 0, 7); ctx.fill();
+
+  drawCloud(90, 120, 1, G.t * 8);
+  drawCloud(300, 210, .7, G.t * 12);
+  drawCloud(180, 60, .55, G.t * 6);
+
+  ctx.fillStyle = "#b8e6a0";
+  ctx.beginPath(); ctx.ellipse(90, LOGIC_H + 30, 240, 120, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#a3dd8b";
+  ctx.beginPath(); ctx.ellipse(360, LOGIC_H + 46, 260, 130, 0, 0, 7); ctx.fill();
+
+  const flowers = [[60, LOGIC_H - 44], [150, LOGIC_H - 30], [250, LOGIC_H - 52], [330, LOGIC_H - 36], [390, LOGIC_H - 60]];
+  for (const [fx, fy] of flowers) {
+    ctx.fillStyle = "#fff";
+    for (let k = 0; k < 5; k++) {
+      const a = k / 5 * Math.PI * 2;
+      ctx.beginPath(); ctx.arc(fx + Math.cos(a) * 4, fy + Math.sin(a) * 4, 3, 0, 7); ctx.fill();
+    }
+    ctx.fillStyle = "#ffd27a";
+    ctx.beginPath(); ctx.arc(fx, fy, 2.6, 0, 7); ctx.fill();
+  }
+}
+function drawCloud(x, y, s, drift) {
+  x = ((x + drift) % (LOGIC_W + 160)) - 80;
+  ctx.fillStyle = "rgba(255,255,255,.85)";
+  ctx.beginPath();
+  ctx.arc(x, y, 22 * s, 0, 7);
+  ctx.arc(x + 24 * s, y - 10 * s, 18 * s, 0, 7);
+  ctx.arc(x + 46 * s, y, 20 * s, 0, 7);
+  ctx.fill();
+}
+function rrect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+
+/* ----- 모찌 캐릭터 ----- */
+function drawMochi(g, x, y, o = {}) {
+  const color = o.color || "#ffffff";
+  const shade = o.shade || shadeColor(color, -.06);
+  const mood = o.mood || "idle";
+  const t = o.t || 0, bob = o.bob || 0, tilt = o.tilt || 0, scale = o.scale || 1;
+  g.save();
+  g.translate(x, y + bob);
+  g.rotate(tilt);
+  g.scale(scale, scale);
+
+  const grad = g.createRadialGradient(-8, -14, 6, 0, 0, 42);
+  grad.addColorStop(0, shadeColor(color, .3));
+  grad.addColorStop(1, shade);
+  g.fillStyle = grad;
+  g.strokeStyle = "rgba(150,130,120,.35)";
+  g.lineWidth = 2;
+  g.beginPath(); g.ellipse(0, 0, 34, 30, 0, 0, 7); g.fill(); g.stroke();
+
+  for (const s of [-1, 1]) {
+    g.fillStyle = color;
+    g.beginPath(); g.arc(s * 20, -28, 9, 0, 7); g.fill(); g.stroke();
+  }
+
+  g.fillStyle = o.cheek || "rgba(255, 150, 175, .5)";
+  g.beginPath(); g.arc(-19, 6, 6.5, 0, 7); g.fill();
+  g.beginPath(); g.arc(19, 6, 6.5, 0, 7); g.fill();
+
+  g.strokeStyle = "#4a3f3a"; g.fillStyle = "#4a3f3a";
+  g.lineWidth = 2.6; g.lineCap = "round";
+  if (mood === "happy") {
+    for (const s of [-1, 1]) { g.beginPath(); g.arc(s * 12, -4, 5, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); }
+    g.beginPath(); g.arc(0, 4, 6, 0, Math.PI); g.fill();
+  } else if (mood === "hurt") {
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(s * 16, -8); g.lineTo(s * 8, -3);
+      g.moveTo(s * 8, -8); g.lineTo(s * 16, -3);
+      g.stroke();
+    }
+    g.beginPath(); g.arc(0, 7, 4, 0, 7); g.stroke();
+  } else {
+    for (const s of [-1, 1]) { g.beginPath(); g.arc(s * 12, -5, 3.4, 0, 7); g.fill(); }
+    g.beginPath();
+    g.arc(-3.5, 4, 3.5, Math.PI * .1, Math.PI * .9);
+    g.arc(3.5, 4, 3.5, Math.PI * .1, Math.PI * .9);
+    g.stroke();
+  }
+  g.restore();
+}
+
+function draw() {
+  ctx.save();
+  if (G.shake > 0) ctx.translate((Math.random() - .5) * 14 * G.shake, (Math.random() - .5) * 14 * G.shake);
+
+  drawBackground();
+
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (const it of G.items) {
+    ctx.save();
+    ctx.translate(it.x, it.y);
+    ctx.rotate(it.rot);
+    ctx.font = "34px serif";
+    ctx.fillText(it.emoji, 0, 0);
+    ctx.restore();
+  }
+
+  // 플레이어
+  const py = LOGIC_H - 90 + player.y;
+  const moving = Math.abs(player.tx - player.x) > 2 || keys.ArrowLeft || keys.KeyA || keys.ArrowRight || keys.KeyD;
+  const ch = activeChar();
+  // 그림자 (점프하면 작아짐)
+  const shScale = 1 - Math.min(.6, -player.y / 160);
+  ctx.fillStyle = "rgba(90,74,66,.14)";
+  ctx.beginPath(); ctx.ellipse(player.x, LOGIC_H - 62, 30 * shScale, 8 * shScale, 0, 0, 7); ctx.fill();
+
+  drawMochi(ctx, player.x, py, {
+    color: ch.color,
+    mood: player.mood,
+    t: G.t,
+    bob: Math.sin(G.t * 6) * 3 + (moving && player.y === 0 ? Math.abs(Math.sin(player.bounce)) * -4 : 0),
+    tilt: moving ? Math.max(-.18, Math.min(.18, (player.tx - player.x) * .004)) : 0,
+  });
+
+  // 방패 버블
+  if (G.fx.shield) {
+    ctx.strokeStyle = "rgba(140,200,240,.8)";
+    ctx.fillStyle = "rgba(170,220,250,.18)";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(player.x, py - 4, 52 + Math.sin(G.t * 4) * 2, 0, 7);
+    ctx.fill(); ctx.stroke();
+  }
+
+  // 대사 말풍선
+  if (G.bubble.t > 0 && G.screen === "play") {
+    ctx.font = "800 13px 'Apple SD Gothic Neo', sans-serif";
+    const bw = ctx.measureText(G.bubble.text).width + 20;
+    const bh = 26;
+    const bx = Math.max(bw / 2 + 6, Math.min(LOGIC_W - bw / 2 - 6, player.x));
+    const by = py - 76 + Math.sin(G.t * 4) * 2;
+    ctx.globalAlpha = Math.min(1, G.bubble.t / .3);
+    rrect(ctx, bx - bw / 2, by - bh / 2, bw, bh, 12);
+    ctx.fillStyle = "rgba(255,255,255,.95)";
+    ctx.fill();
+    ctx.strokeStyle = "#f3cdd8"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(bx - 5, by + bh / 2 - 1);
+    ctx.lineTo(bx, by + bh / 2 + 7);
+    ctx.lineTo(bx + 5, by + bh / 2 - 1);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(255,255,255,.95)"; ctx.fill();
+    ctx.fillStyle = "#7a6a60";
+    ctx.fillText(G.bubble.text, bx, by + 1);
+    ctx.globalAlpha = 1;
+  }
+
+  // 콤보
+  if (G.screen === "play" && G.combo >= 3) {
+    ctx.font = "800 16px 'Apple SD Gothic Neo', sans-serif";
+    ctx.fillStyle = "rgba(240,138,164,.9)";
+    ctx.fillText("콤보 " + G.combo + " 🔥", player.x, py - 44);
+  }
+
+  // 파티클
+  for (const p of G.parts) {
+    ctx.globalAlpha = Math.max(0, 1 - p.t / p.life);
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // 팝업
+  for (const p of G.popups) {
+    ctx.globalAlpha = Math.max(0, 1 - p.t);
+    ctx.font = "900 20px 'Apple SD Gothic Neo', sans-serif";
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 4;
+    ctx.strokeText(p.text, p.x, p.y);
+    ctx.fillStyle = p.color;
+    ctx.fillText(p.text, p.x, p.y);
+  }
+  ctx.globalAlpha = 1;
+
+  // 피버 배너
+  if (G.fever > 0 && G.screen === "play") {
+    const pulse = 1 + Math.sin(G.t * 10) * .08;
+    ctx.save();
+    ctx.translate(LOGIC_W / 2, 130);
+    ctx.scale(pulse, pulse);
+    ctx.font = "900 30px 'Apple SD Gothic Neo', sans-serif";
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 6;
+    ctx.strokeText("🌈 FEVER TIME! 🌈", 0, 0);
+    ctx.fillStyle = `hsl(${(G.t * 120) % 360}, 85%, 62%)`;
+    ctx.fillText("🌈 FEVER TIME! 🌈", 0, 0);
+    ctx.font = "800 15px 'Apple SD Gothic Neo', sans-serif";
+    ctx.strokeText("점수 x2 · 폭탄 없음!", 0, 28);
+    ctx.fillStyle = "#f08aa4";
+    ctx.fillText("점수 x2 · 폭탄 없음!", 0, 28);
+    ctx.restore();
+  }
+
+  if (G.flash > 0) {
+    ctx.fillStyle = "rgba(255, 90, 90," + (G.flash * .22) + ")";
+    ctx.fillRect(0, 0, LOGIC_W, LOGIC_H);
+  }
+  ctx.restore();
+}
+
+/* ================= 메인 루프 ================= */
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(.05, (now - last) / 1000);
+  last = now;
+  if (!G.paused) update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+/* 탭 숨기면 자동 일시정지 + 시간 점프 방지 + 오디오 일시중지 */
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && G.screen === "play") setPaused(true);
+  if (AC) { try { (document.hidden || G.paused) ? AC.suspend() : AC.resume(); } catch (_) {} }
+  last = performance.now();
+});
+</script>
+</body>
+</html>
