@@ -258,10 +258,10 @@
     <button class="btn" id="startBtn">게임 시작</button>
     <div class="best" id="bestMenu"></div>
     <div class="hint">
-      ← → 또는 A D : 이동 · ↑ / W / Space : 점프<br>
-      모바일: 드래그로 이동 · 화면 위를 터치하면 점프! (두 손가락 동시 사용 가능)<br>
+      ← → 또는 A D : 이동 · ↑ / W / Space : 점프 (두 번 누르면 2단 점프)<br>
+      모바일: 드래그로 이동 · 화면 위를 두 번 터치하면 2단 점프! (두 손가락 동시 사용 가능)<br>
       간식 받기 · 💣 피하기 · 🪙 코인 모으기 · 파워업 챙기기<br>
-      버전 v4.5 (12-16)
+      버전 v4.6 (12-16)
     </div>
 
     <div class="sec-title">🏆 업적 <span id="achCount"></span></div>
@@ -293,7 +293,7 @@
     <div class="title" style="font-size:30px">📖 놀이 방법</div>
     <div class="stats" style="font-size:14px; gap:9px; text-align:left">
       <div>🕹 화면을 드래그하면 이동해요</div>
-      <div>⬆ 화면 위쪽을 터치하면 점프해요</div>
+      <div>⬆ 화면 위쪽을 두 번 터치하면 2단 점프해요</div>
       <div>✌ 두 손가락 동시 사용 — 한 손은 이동, 다른 손은 점프!</div>
       <div>🍙 간식을 받고 · 💣 폭탄은 피해요</div>
       <div>❤️ 간식을 놓치거나 폭탄을 맞으면 하트가 하나 줄어요</div>
@@ -574,7 +574,7 @@ const G = {
   shake: 0, flash: 0, hurtT: 0, runCoins: 0, flyHint: false, paused: false,
   bubble: { text: "", t: 0 }, idleT: 0, runCatches: 0,
 };
-const player = { x: LOGIC_W / 2, tx: LOGIC_W / 2, y: 0, vy: 0, mood: "idle", moodT: 0, bounce: 0 };
+const player = { x: LOGIC_W / 2, tx: LOGIC_W / 2, y: 0, vy: 0, jumps: 0, mood: "idle", moodT: 0, bounce: 0 };
 
 /* ================= 입력 ================= */
 const keys = {};
@@ -583,7 +583,7 @@ window.addEventListener("keydown", e => {
   keys[e.code] = true;
   if (G.screen === "play") {
     if (e.code === "KeyP" || e.code === "Escape") { setPaused(!G.paused); return; }
-    if (!G.paused && (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space")) jump();
+    if (!G.paused && !e.repeat && (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space")) jump();   // 키 반복 제외: 새로 눌러야 2단 점프
   } else if (e.code === "Space" || e.code === "Enter") {
     startGame();
   }
@@ -624,8 +624,11 @@ window.addEventListener("pointercancel", endPointer);
 canvas.addEventListener("contextmenu", e => e.preventDefault());
 
 function jump() {
-  if (G.screen !== "play" || G.paused || player.y > 0.5) return;
-  player.vy = -540;
+  if (G.screen !== "play" || G.paused) return;
+  if (player.jumps >= 2) return;                  // 최대 2단 점프 (연타/키반복으로 안 올라감)
+  player.vy = player.jumps === 0 ? -540 : -480;   // 1단은 지면 반동, 2단은 조금 약하게
+  player.jumps++;
+  if (player.jumps === 2) burst(player.x, LOGIC_H - 90 + player.y + 14, "#ffffff", 8);   // 2단 점프 발구름
   sfx.jump();
 }
 
@@ -641,7 +644,7 @@ function startGame() {
   G.fever = 0; G.nextFever = 30; G.shake = 0; G.flash = 0; G.hurtT = 0; G.runCoins = 0; G.flyHint = false; G.paused = false;
   G.bubble = { text: "", t: 0 }; G.idleT = 0; G.runCatches = 0;
   save.stats.games++; todayAdd("games", 1); persist();
-  player.x = player.tx = LOGIC_W / 2; player.y = 0; player.vy = 0; player.mood = "idle";
+  player.x = player.tx = LOGIC_W / 2; player.y = 0; player.vy = 0; player.jumps = 0; player.mood = "idle";
   menuScreen.classList.add("hidden");
   overScreen.classList.add("hidden");
   pauseScreen.classList.add("hidden");
@@ -1002,7 +1005,7 @@ function spawnFlyer() {
   const fromLeft = Math.random() < .5;
   if (!G.flyHint) {
     G.flyHint = true;
-    popup(LOGIC_W / 2, LOGIC_H / 2 - 100, "🍭 온다! 점프해서 잡아봐! (↑)", "#f7a93d");
+    popup(LOGIC_W / 2, LOGIC_H / 2 - 100, "🍭 온다! 위를 두 번 톡톡! 2단 점프로 잡아봐!", "#f7a93d");
   }
   G.items.push({
     emoji: "🍭", flying: true,
@@ -1138,7 +1141,7 @@ function update(dt) {
   if (player.y < 0 || player.vy !== 0) {
     player.vy += 1600 * dt;
     player.y += player.vy * dt;
-    if (player.y >= 0) { player.y = 0; player.vy = 0; }
+    if (player.y >= 0) { player.y = 0; player.vy = 0; player.jumps = 0; }   // 착지 → 점프 횟수 리셋
   }
   if (player.moodT > 0) { player.moodT -= dt; if (player.moodT <= 0) player.mood = "idle"; }
 
