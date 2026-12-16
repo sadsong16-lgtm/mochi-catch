@@ -259,9 +259,9 @@
     <div class="best" id="bestMenu"></div>
     <div class="hint">
       ← → 또는 A D : 이동 · ↑ / W / Space : 점프<br>
-      모바일: 드래그로 이동 · 화면 위를 터치하면 점프! (위로 스와이프도 돼요)<br>
+      모바일: 드래그로 이동 · 화면 위를 터치하면 점프! (두 손가락 동시 사용 가능)<br>
       간식 받기 · 💣 피하기 · 🪙 코인 모으기 · 파워업 챙기기<br>
-      버전 v4.4 (12-16)
+      버전 v4.5 (12-16)
     </div>
 
     <div class="sec-title">🏆 업적 <span id="achCount"></span></div>
@@ -294,6 +294,7 @@
     <div class="stats" style="font-size:14px; gap:9px; text-align:left">
       <div>🕹 화면을 드래그하면 이동해요</div>
       <div>⬆ 화면 위쪽을 터치하면 점프해요</div>
+      <div>✌ 두 손가락 동시 사용 — 한 손은 이동, 다른 손은 점프!</div>
       <div>🍙 간식을 받고 · 💣 폭탄은 피해요</div>
       <div>❤️ 간식을 놓치거나 폭탄을 맞으면 하트가 하나 줄어요</div>
       <div>🪙 코인을 모으면 새 캐릭터가 해금돼요</div>
@@ -594,25 +595,32 @@ function pointerX(e) {
   const cx = (e.touches ? e.touches[0].clientX : e.clientX);
   return (cx - r.left) / r.width * LOGIC_W;
 }
-let pDown = null;
+/* 멀티터치: 손가락마다 독립 추적 — 한 손은 드래그 이동, 다른 손은 위쪽 탭으로 동시에 점프 */
+const pDowns = new Map();   // pointerId → { jump, y, t }
 canvas.addEventListener("pointerdown", e => {
   const r = canvas.getBoundingClientRect();
   const ly = (e.clientY - r.top) / r.height;      // 0(맨 위) ~ 1(맨 아래)
   const jumpZone = ly < 0.25;                     // 화면 위 1/4 = 점프 존
-  pDown = { x: e.clientX, y: e.clientY, t: performance.now(), jump: jumpZone };
+  pDowns.set(e.pointerId, { jump: jumpZone, y: e.clientY, t: performance.now() });
   if (G.screen === "play" && !G.paused) {
-    if (jumpZone) jump();                         // 위를 터치하면 점프
+    if (jumpZone) jump();                         // 위를 터치하면 즉시 점프 (이동 손가락과 무관)
     else player.tx = pointerX(e);
   }
 });
-canvas.addEventListener("pointermove", e => { if (pDown && !pDown.jump && G.screen === "play" && !G.paused) player.tx = pointerX(e); });
-window.addEventListener("pointerup", e => {
-  if (pDown && G.screen === "play") {
-    const dy = e.clientY - pDown.y, dt = performance.now() - pDown.t;
-    if (dy < -40 && dt < 400) jump();           // 위로 스와이프 = 점프
-  }
-  pDown = null;
+canvas.addEventListener("pointermove", e => {
+  const p = pDowns.get(e.pointerId);
+  if (p && !p.jump && G.screen === "play" && !G.paused) player.tx = pointerX(e);
 });
+function endPointer(e) {
+  const p = pDowns.get(e.pointerId);
+  pDowns.delete(e.pointerId);
+  if (p && G.screen === "play") {
+    const dy = e.clientY - p.y, dt = performance.now() - p.t;
+    if (dy < -40 && dt < 400) jump();             // 위로 스와이프 = 점프
+  }
+}
+window.addEventListener("pointerup", endPointer);
+window.addEventListener("pointercancel", endPointer);
 canvas.addEventListener("contextmenu", e => e.preventDefault());
 
 function jump() {
@@ -1125,7 +1133,7 @@ function update(dt) {
   if (keys.ArrowLeft || keys.KeyA) player.tx -= kbSpeed * dt;
   if (keys.ArrowRight || keys.KeyD) player.tx += kbSpeed * dt;
   player.tx = Math.max(36, Math.min(LOGIC_W - 36, player.tx));
-  player.x += (player.tx - player.x) * Math.min(1, dt * 14);
+  player.x += (player.tx - player.x) * Math.min(1, dt * (player.y < 0 ? 22 : 14));   // 점프 중엔 가로 조준을 더 민감하게
   player.bounce += dt * 8;
   if (player.y < 0 || player.vy !== 0) {
     player.vy += 1600 * dt;
