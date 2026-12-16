@@ -261,7 +261,7 @@
       ← → 또는 A D : 이동 · ↑ / W / Space : 점프 (두 번 누르면 2단 점프)<br>
       모바일: 드래그로 이동 · 화면 위를 두 번 터치하면 2단 점프! (두 손가락 동시 사용 가능)<br>
       간식 받기 · 💣 피하기 · 🪙 코인 모으기 · 파워업 챙기기<br>
-      버전 v4.7 (12-16)
+      버전 v4.8 (12-16)
     </div>
 
     <div class="sec-title">🏆 업적 <span id="achCount"></span></div>
@@ -361,14 +361,12 @@ const POWERUPS = [
   { id: "heart",  emoji: "💖", dur: 0, name: "하트 +1" },
 ];
 
+// 우사기 = 메인 캐릭터: 기존 세이브의 id "mochi"를 재사용해 자동 상속됨
 const CHARS = [
-  { id: "mochi",  name: "모찌",   color: "#ffffff", cost: 0,  perk: null,    desc: "균형 잡힌 기본 캐릭터" },
-  { id: "matcha", name: "말차",   color: "#e3f2dc", cost: 30, perk: "speed", desc: "이동 속도 +15%" },
-  { id: "ichigo", name: "이치고", color: "#ffe4ec", cost: 50, perk: "heart", desc: "하트 +1" },
-  { id: "soda",   name: "소다",   color: "#e0f2ff", cost: 80,  perk: "power", desc: "파워업 지속 +50%" },
-  { id: "kifu",   name: "키후",   color: "#fff3d6", cost: 110, perk: "lucky", desc: "코인 획득 +40%" },
-  { id: "mocha",  name: "모카",   color: "#e8d5c4", cost: 140, perk: "feverx", desc: "피버 시간 +3초" },
-  { id: "custom", name: "나",     color: "#fff3d6", cost: 0,   perk: null,    custom: true, desc: "색과 이름 직접 만들기" },
+  { id: "mochi",    name: "우사기",   color: "#fdf3cf", cost: 0,  perk: "lucky", kind: "usagi",     desc: "코인 획득 +40%" },
+  { id: "chiikawa", name: "치이카와", color: "#ffffff", cost: 30, perk: null,    kind: "chiikawa", desc: "균형 잡힌 기본 캐릭터" },
+  { id: "matcha",   name: "하치와레", color: "#f2f8ff", cost: 60, perk: "speed", kind: "hachiware", desc: "이동 속도 +15%" },
+  { id: "custom",   name: "나",     color: "#fff3d6", cost: 0,  perk: null,    custom: true, kind: "chiikawa", desc: "색과 이름 직접 만들기" },
 ];
 
 const SWATCH_COLORS = ["#ffffff", "#ffe4ec", "#e3f2dc", "#e0f2ff", "#fff3d6", "#f0e4ff", "#ffe8d6", "#e2f6ee"];
@@ -752,11 +750,11 @@ function syncHud() {
 }
 
 /* ================= 메뉴: 캐릭터 & 난이도 ================= */
-function drawCharPreview(cvs, color, mood = "idle") {
+function drawCharPreview(cvs, color, mood = "idle", kind = "chiikawa") {
   const c = cvs.getContext("2d");
   c.setTransform(2, 0, 0, 2, 0, 0);
   c.clearRect(0, 0, 60, 60);
-  drawMochi(c, 30, 33, { color, mood, scale: 0.62 });
+  drawMochi(c, 30, 34, { color, mood, kind, scale: 0.56 });   // 우사기 긴 귀가 잘리지 않도록 축소
 }
 
 function buildCharRow() {
@@ -768,7 +766,7 @@ function buildCharRow() {
     const cvs = document.createElement("canvas");
     cvs.width = 120; cvs.height = 120;
     const color = c.custom ? save.custom.color : c.color;
-    drawCharPreview(cvs, color, save.selected === c.id ? "happy" : "idle");
+    drawCharPreview(cvs, color, save.selected === c.id ? "happy" : "idle", c.kind);
     chip.appendChild(cvs);
     const nm = document.createElement("div");
     nm.className = "cn";
@@ -1140,7 +1138,7 @@ function update(dt) {
   player.x += (player.tx - player.x) * Math.min(1, dt * (player.y < 0 ? 22 : 14));   // 점프 중엔 가로 조준을 더 민감하게
   player.bounce += dt * 8;
   if (player.y < 0 || player.vy !== 0) {
-    player.vy += 1600 * dt;
+    player.vy += 1450 * dt;   // 중력을 살짝 낮춰 점프감 개선 (더 길게 떠 있음)
     player.y += player.vy * dt;
     if (player.y >= 0) { player.y = 0; player.vy = 0; player.jumps = 0; }   // 착지 → 점프 횟수 리셋
   }
@@ -1338,10 +1336,13 @@ function rrect(g, x, y, w, h, r) {
 }
 
 /* ----- 모찌 캐릭터 ----- */
+const HACHA_BLUE = "#8fc3e8";   // 하치와레의 파랑
+
 function drawMochi(g, x, y, o = {}) {
   const color = o.color || "#ffffff";
   const shade = o.shade || shadeColor(color, -.06);
   const mood = o.mood || "idle";
+  const kind = o.kind || "chiikawa";
   const t = o.t || 0, bob = o.bob || 0, tilt = o.tilt || 0, scale = o.scale || 1;
   g.save();
   g.translate(x, y + bob);
@@ -1351,10 +1352,25 @@ function drawMochi(g, x, y, o = {}) {
   g.strokeStyle = "rgba(150,130,120,.35)";
   g.lineWidth = 2;
 
-  // 치이카와풍 귀: 작고 바로 선 타원, 정수리 쪽에 붙이고 밖으로 살짝 기울이기
-  for (const s of [-1, 1]) {
+  // 캐릭터 유형별 귀
+  if (kind === "usagi") {
+    // 우사기: 길게 선 두 귀
     g.fillStyle = color;
-    g.beginPath(); g.ellipse(s * 13, -31, 7, 10.5, s * .3, 0, 7); g.fill(); g.stroke();
+    for (const s of [-1, 1]) {
+      g.beginPath(); g.ellipse(s * 11, -39, 6.5, 15, s * .18, 0, 7); g.fill(); g.stroke();
+    }
+  } else if (kind === "hachiware") {
+    // 하치와레: 뾰족한 파랑 귀
+    g.fillStyle = HACHA_BLUE;
+    for (const s of [-1, 1]) {
+      g.beginPath(); g.ellipse(s * 15, -32, 7, 11, s * .38, 0, 7); g.fill(); g.stroke();
+    }
+  } else {
+    // 치이카와: 작고 바로 선 귀
+    g.fillStyle = color;
+    for (const s of [-1, 1]) {
+      g.beginPath(); g.ellipse(s * 13, -31, 7, 10.5, s * .3, 0, 7); g.fill(); g.stroke();
+    }
   }
 
   // 머리 (귀 뒤에 그려서 귀 끝이 자연스럽게 겹침)
@@ -1363,6 +1379,15 @@ function drawMochi(g, x, y, o = {}) {
   grad.addColorStop(1, shade);
   g.fillStyle = grad;
   g.beginPath(); g.ellipse(0, 0, 33, 30, 0, 0, 7); g.fill(); g.stroke();
+
+  if (kind === "hachiware") {
+    // 하치와레: 정수리 파랑 (머리 모양 안으로 잘라서 그리기)
+    g.save();
+    g.beginPath(); g.ellipse(0, 0, 33, 30, 0, 0, 7); g.clip();
+    g.fillStyle = HACHA_BLUE;
+    g.beginPath(); g.ellipse(0, -30, 34, 17, 0, 0, 7); g.fill();
+    g.restore();
+  }
 
   // 볼: 옅은 분홍 타원
   g.fillStyle = o.cheek || "rgba(255, 150, 175, .55)";
@@ -1383,7 +1408,12 @@ function drawMochi(g, x, y, o = {}) {
     }
     g.beginPath(); g.arc(0, 7, 4, 0, 7); g.stroke();
   } else {
-    for (const s of [-1, 1]) { g.beginPath(); g.arc(s * 11.5, -5, 3.2, 0, 7); g.fill(); }
+    if (kind === "usagi") {
+      // 우사기: 큰 타원 눈
+      for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * 12, -5, 3.6, 5.2, 0, 0, 7); g.fill(); }
+    } else {
+      for (const s of [-1, 1]) { g.beginPath(); g.arc(s * 11.5, -5, 3.2, 0, 7); g.fill(); }
+    }
     g.beginPath();
     g.arc(-3.5, 4, 3.5, Math.PI * .1, Math.PI * .9);
     g.arc(3.5, 4, 3.5, Math.PI * .1, Math.PI * .9);
@@ -1419,6 +1449,7 @@ function draw() {
 
   drawMochi(ctx, player.x, py, {
     color: ch.color,
+    kind: ch.kind,
     mood: player.mood,
     t: G.t,
     bob: Math.sin(G.t * 6) * 3 + (moving && player.y === 0 ? Math.abs(Math.sin(player.bounce)) * -4 : 0),
