@@ -8,6 +8,9 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍙</text></svg>">
 <title>모찌캐치 🍙</title>
 <style>
@@ -229,6 +232,7 @@
     <div class="title">모찌캐치 🍙</div>
     <div class="coinbar" id="menuCoins">🪙 0 코인</div>
     <button class="btn small ghost" id="bgmMenuBtn">🎵 BGM: 켜짐</button>
+    <button class="btn small ghost" id="tutBtn">📖 놀이 방법</button>
 
     <div class="sec-title">📅 오늘의 챌린지</div>
     <div id="dailyBox"></div>
@@ -248,13 +252,16 @@
     <div class="sec-title">🎮 난이도</div>
     <div id="diffRow"></div>
 
+    <div class="sec-title">🌿 편안한 모드</div>
+    <button class="diff" id="relaxBtn">꺼짐</button>
+
     <button class="btn" id="startBtn">게임 시작</button>
     <div class="best" id="bestMenu"></div>
     <div class="hint">
       ← → 또는 A D : 이동 · ↑ / W / Space : 점프<br>
       모바일: 드래그로 이동 · 화면 위를 터치하면 점프! (위로 스와이프도 돼요)<br>
       간식 받기 · 💣 피하기 · 🪙 코인 모으기 · 파워업 챙기기<br>
-      버전 v4.3 (12-11)
+      버전 v4.4 (12-16)
     </div>
 
     <div class="sec-title">🏆 업적 <span id="achCount"></span></div>
@@ -280,6 +287,20 @@
     <button class="btn" id="resumeBtn">계속 하기 ▶</button>
     <button class="btn small ghost" id="pauseMenuBtn">메뉴로</button>
     <div class="hint">P 키 또는 Esc 로도 일시정지/해제할 수 있어</div>
+  </div>
+
+  <div class="screen center hidden" id="tutScreen">
+    <div class="title" style="font-size:30px">📖 놀이 방법</div>
+    <div class="stats" style="font-size:14px; gap:9px; text-align:left">
+      <div>🕹 화면을 드래그하면 이동해요</div>
+      <div>⬆ 화면 위쪽을 터치하면 점프해요</div>
+      <div>🍙 간식을 받고 · 💣 폭탄은 피해요</div>
+      <div>❤️ 간식을 놓치거나 폭탄을 맞으면 하트가 하나 줄어요</div>
+      <div>🪙 코인을 모으면 새 캐릭터가 해금돼요</div>
+      <div>🌈 피버 타임엔 점수 2배에 폭탄이 안 봐요!</div>
+    </div>
+    <button class="btn" id="tutOk">알겠어요! 갈까요!</button>
+    <button class="btn small ghost" id="tutClose">닫기</button>
   </div>
 
   <div id="rotateHint">
@@ -395,6 +416,8 @@ save.unlocked = save.unlocked ?? ["mochi"];
 save.selected = save.selected ?? "mochi";
 save.custom = save.custom ?? { color: "#fff3d6", name: "모찌나" };
 save.diff = save.diff ?? "normal";
+save.relax = save.relax ?? false;
+save.tutSeen = save.tutSeen ?? false;
 save.bgm = save.bgm ?? true;
 save.ach = save.ach ?? [];
 save.customUsed = save.customUsed ?? false;
@@ -600,6 +623,7 @@ function jump() {
 
 /* ================= 화면 전환 ================= */
 function startGame() {
+  if (!save.tutSeen) { showTut(); return; }   // 첫 플레이: 방법 안내 먼저
   const d = DIFFS[save.diff] || DIFFS.normal;
   G.screen = "play";
   G.score = 0; G.maxHearts = d.hearts + (perkOf(save.selected) === "heart" ? 1 : 0); G.hearts = G.maxHearts;
@@ -664,6 +688,30 @@ $("resetBtn").addEventListener("click", () => {
     localStorage.removeItem("mochi-best");
   } catch (_) {}
   location.reload();
+});
+
+/* ================= 놀이 방법 (튜토리얼) ================= */
+const tutScreen = $("tutScreen");
+function showTut() { tutScreen.classList.remove("hidden"); }
+$("tutBtn").addEventListener("click", showTut);
+$("tutOk").addEventListener("click", () => {
+  save.tutSeen = true; persist();
+  tutScreen.classList.add("hidden");
+  startGame();
+});
+$("tutClose").addEventListener("click", () => tutScreen.classList.add("hidden"));
+
+/* ================= 편안한 모드 ================= */
+function updateRelaxBtn() {
+  const b = $("relaxBtn");
+  b.textContent = save.relax ? "켜짐 ✅ — 간식을 놓쳐도 안 아파요" : "꺼짐 — 누르면 켜져요";
+  b.classList.toggle("sel", !!save.relax);
+}
+$("relaxBtn").addEventListener("click", () => {
+  save.relax = !save.relax; persist();
+  updateRelaxBtn();
+  beep(save.relax ? 880 : 500, .07, "sine", .12);
+  toast(save.relax ? "편안한 모드 켜짐! 놓쳐도 괜찮아요 🌿" : "편안한 모드 꺼짐");
 });
 
 let lastLvPct = -1;
@@ -785,7 +833,7 @@ function buildDiffRow() {
 function refreshMenu() {
   menuCoins.textContent = "🪙 " + save.coins + " 코인";
   bestMenu.textContent = save.best > 0 ? "최고 기록: " + save.best + "점" : "";
-  buildCharRow(); buildDiffRow(); buildAchGrid(); refreshDailyUI(); buildSwatches();
+  buildCharRow(); buildDiffRow(); buildAchGrid(); refreshDailyUI(); buildSwatches(); updateRelaxBtn();
 }
 /* refreshMenu() 호출은 스크립트 맨 끝으로 이동됨 (선언 전 참조 방지) */
 
@@ -1183,6 +1231,7 @@ function update(dt) {
       G.items.splice(i, 1);
       if (!it.bomb && !it.coin && !it.power) {
         if (G.time < 15) popup(it.x, LOGIC_H - 60, "놓침 (안전 시간) 🌱", "#9db89a");  // 첫 15초: 놓쳐도 하트가 안 줄어요
+        else if (save.relax) popup(it.x, LOGIC_H - 60, "놓침 (편안한 모드) 🌿", "#9db89a");
         else loseHeart("miss");
       }
     }
@@ -1462,6 +1511,13 @@ document.addEventListener("visibilitychange", () => {
 
 /* 최초 메뉴 렌더 — 모든 선언이 끝난 뒤에 호출 (TDZ 방지) */
 refreshMenu();
+
+/* PWA: 서비스 워커 등록 (http/https 일 때만, file://에서는 조용히 무시) */
+if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  });
+}
 </script>
 </body>
 </html>
