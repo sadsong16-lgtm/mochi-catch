@@ -261,7 +261,7 @@
       ← → 또는 A D : 이동 · ↑ / W / Space : 점프 (두 번 누르면 2단 점프)<br>
       모바일: 드래그로 이동 · 화면 위를 두 번 터치하면 2단 점프! (두 손가락 동시 사용 가능)<br>
       간식 받기 · 💣 피하기 · 🪙 코인 모으기 · 파워업 챙기기<br>
-      버전 v4.6 (12-16)
+      버전 v4.7 (12-16)
     </div>
 
     <div class="sec-title">🏆 업적 <span id="achCount"></span></div>
@@ -626,7 +626,8 @@ canvas.addEventListener("contextmenu", e => e.preventDefault());
 function jump() {
   if (G.screen !== "play" || G.paused) return;
   if (player.jumps >= 2) return;                  // 최대 2단 점프 (연타/키반복으로 안 올라감)
-  player.vy = player.jumps === 0 ? -540 : -480;   // 1단은 지면 반동, 2단은 조금 약하게
+  const v = player.jumps === 0 ? -580 : -520;     // 1단 반동 강화 (하늘 간식까지 여유롭게)
+  player.vy = Math.min(player.vy, v);              // 빠른 연타여도 올라가는 속도가 깎이지 않음
   player.jumps++;
   if (player.jumps === 2) burst(player.x, LOGIC_H - 90 + player.y + 14, "#ffffff", 8);   // 2단 점프 발구름
   sfx.jump();
@@ -1010,7 +1011,7 @@ function spawnFlyer() {
   G.items.push({
     emoji: "🍭", flying: true,
     x: fromLeft ? -36 : LOGIC_W + 36,
-    y: LOGIC_H - 175,
+    y: LOGIC_H - 160,
     vx: (fromLeft ? 1 : -1) * (150 + Math.random() * 70 + G.level * 5),
     speed: 0, rot: 0, rotV: 1.5, wobble: 0,
   });
@@ -1347,22 +1348,26 @@ function drawMochi(g, x, y, o = {}) {
   g.rotate(tilt);
   g.scale(scale, scale);
 
+  g.strokeStyle = "rgba(150,130,120,.35)";
+  g.lineWidth = 2;
+
+  // 치이카와풍 귀: 작고 바로 선 타원, 정수리 쪽에 붙이고 밖으로 살짝 기울이기
+  for (const s of [-1, 1]) {
+    g.fillStyle = color;
+    g.beginPath(); g.ellipse(s * 13, -31, 7, 10.5, s * .3, 0, 7); g.fill(); g.stroke();
+  }
+
+  // 머리 (귀 뒤에 그려서 귀 끝이 자연스럽게 겹침)
   const grad = g.createRadialGradient(-8, -14, 6, 0, 0, 42);
   grad.addColorStop(0, shadeColor(color, .3));
   grad.addColorStop(1, shade);
   g.fillStyle = grad;
-  g.strokeStyle = "rgba(150,130,120,.35)";
-  g.lineWidth = 2;
-  g.beginPath(); g.ellipse(0, 0, 34, 30, 0, 0, 7); g.fill(); g.stroke();
+  g.beginPath(); g.ellipse(0, 0, 33, 30, 0, 0, 7); g.fill(); g.stroke();
 
-  for (const s of [-1, 1]) {
-    g.fillStyle = color;
-    g.beginPath(); g.arc(s * 20, -28, 9, 0, 7); g.fill(); g.stroke();
-  }
-
-  g.fillStyle = o.cheek || "rgba(255, 150, 175, .5)";
-  g.beginPath(); g.arc(-19, 6, 6.5, 0, 7); g.fill();
-  g.beginPath(); g.arc(19, 6, 6.5, 0, 7); g.fill();
+  // 볼: 옅은 분홍 타원
+  g.fillStyle = o.cheek || "rgba(255, 150, 175, .55)";
+  g.beginPath(); g.ellipse(-19, 7, 7.5, 5, 0, 0, 7); g.fill();
+  g.beginPath(); g.ellipse(19, 7, 7.5, 5, 0, 0, 7); g.fill();
 
   g.strokeStyle = "#4a3f3a"; g.fillStyle = "#4a3f3a";
   g.lineWidth = 2.6; g.lineCap = "round";
@@ -1378,7 +1383,7 @@ function drawMochi(g, x, y, o = {}) {
     }
     g.beginPath(); g.arc(0, 7, 4, 0, 7); g.stroke();
   } else {
-    for (const s of [-1, 1]) { g.beginPath(); g.arc(s * 12, -5, 3.4, 0, 7); g.fill(); }
+    for (const s of [-1, 1]) { g.beginPath(); g.arc(s * 11.5, -5, 3.2, 0, 7); g.fill(); }
     g.beginPath();
     g.arc(-3.5, 4, 3.5, Math.PI * .1, Math.PI * .9);
     g.arc(3.5, 4, 3.5, Math.PI * .1, Math.PI * .9);
