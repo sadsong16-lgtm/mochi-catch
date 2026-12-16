@@ -1513,8 +1513,11 @@ refreshMenu();
 
 /* PWA: 서비스 워커 등록 (http/https 일 때만, file://에서는 조용히 무시) */
 if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+  navigator.serviceWorker.addEventListener("controllerchange", () => location.reload());
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" })
+      .then(registration => registration.update())
+      .catch(() => {});
   });
 }
 </script>
