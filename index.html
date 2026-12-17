@@ -535,7 +535,7 @@ window.addEventListener("pointerdown", () => ensureBgm(), { once: true });
 const G = {
   screen: "menu", t: 0,
   score: 0, hearts: 3, maxHearts: 4, combo: 0, bestCombo: 0,
-  level: 1, time: 0, spawnT: 0, flyT: 8,
+  level: 1, time: 0, spawnT: 0, flyT: 8, rareWave: 0, rareWaveNext: 38,
   items: [], popups: [], parts: [],
   fx: { magnet: 0, slow: 0, star: 0, shield: false },
   fever: 0, nextFever: 30, confT: 0,
@@ -565,6 +565,7 @@ function pointerX(e) {
 }
 /* 멀티터치: 손가락마다 독립 추적 — 한 손은 드래그 이동, 다른 손은 위쪽 탭으로 동시에 점프 */
 const pDowns = new Map();   // pointerId → { jump, y, t }
+let jumpBufferT = 0;        // 착지 직전 입력을 짧게 기억
 canvas.addEventListener("pointerdown", e => {
   const r = canvas.getBoundingClientRect();
   const ly = (e.clientY - r.top) / r.height;      // 0(맨 위) ~ 1(맨 아래)
@@ -593,7 +594,7 @@ canvas.addEventListener("contextmenu", e => e.preventDefault());
 
 function jump() {
   if (G.screen !== "play" || G.paused) return;
-  if (player.jumps >= 2) return;                  // 최대 2단 점프 (연타/키반복으로 안 올라감)
+  if (player.jumps >= 2) { jumpBufferT = .14; return; } // 착지 직전 탭은 0.14초 보관
   const firstJump = player.jumps === 0;
   player.vy = firstJump ? Math.min(player.vy, -580) : -620; // 두 번째 상단 탭은 확실한 2단 반동
   player.jumps++;
@@ -607,7 +608,7 @@ function startGame() {
   const d = DIFFS[save.diff] || DIFFS.normal;
   G.screen = "play";
   G.score = 0; G.maxHearts = d.hearts + (perkOf(save.selected) === "heart" ? 1 : 0); G.hearts = G.maxHearts;
-  G.combo = 0; G.bestCombo = 0; G.level = 1; G.time = 0; G.spawnT = .6; G.flyT = 9;
+  G.combo = 0; G.bestCombo = 0; G.level = 1; G.time = 0; G.spawnT = .6; G.flyT = 9; G.rareWave = 0; G.rareWaveNext = 38;
   G.items = []; G.popups = []; G.parts = [];
   G.fx = { magnet: 0, slow: 0, star: 0, shield: false };
   G.fever = 0; G.nextFever = 30; G.shake = 0; G.flash = 0; G.hurtT = 0; G.runCoins = 0; G.flyHint = false; G.paused = false;
@@ -921,7 +922,9 @@ function spawnItem() {
   const bombC = G.fever > 0 ? 0 : Math.min(.20, d.bomb + (G.level - 1) * .005);
   const r = Math.random();
   let it;
-  if (r < bombC) {
+  if (G.rareWave > 0 && r < .38) {
+    it = { emoji: "🌟", rare: true };
+  } else if (r < bombC) {
     it = { emoji: "💣", bomb: true };
   } else if (r < bombC + 0.07) {
     it = { emoji: "🪙", coin: true };
@@ -1026,6 +1029,7 @@ function startFever() {
 function update(dt) {
   G.t += dt;
   if (G.screen !== "play") return;
+  jumpBufferT = Math.max(0, jumpBufferT - dt);
 
   G.time += dt;
   if (G.hurtT > 0) G.hurtT -= dt;
@@ -1055,6 +1059,15 @@ function update(dt) {
     if (G.fever <= 0) { popup(LOGIC_W / 2, LOGIC_H / 2 - 80, "피버 종료～", "#b98a9a"); syncHud(); }
   } else if (G.time >= G.nextFever) startFever();
 
+  if (G.rareWave > 0) G.rareWave = Math.max(0, G.rareWave - dt);
+  else if (G.time >= G.rareWaveNext) {
+    G.rareWave = 6;
+    G.rareWaveNext = G.time + 48;
+    popup(LOGIC_W / 2, 190, "🌟 희귀 간식 웨이브!", "#d9a13b");
+    say("반짝이는 간식이 쏟아져! 🌟", 1.8);
+    sfx.special();
+  }
+
   // 하늘 간식 (점프해서 잡기)
   G.flyT -= dt;
   if (G.flyT <= 0) { spawnFlyer(); G.flyT = 9 + Math.random() * 6; }
@@ -1081,7 +1094,10 @@ function update(dt) {
   if (player.y < 0 || player.vy !== 0) {
     player.vy += 1450 * dt;   // 중력을 살짝 낮춰 점프감 개선 (더 길게 떠 있음)
     player.y += player.vy * dt;
-    if (player.y >= 0) { player.y = 0; player.vy = 0; player.jumps = 0; }   // 착지 → 점프 횟수 리셋
+    if (player.y >= 0) {
+      player.y = 0; player.vy = 0; player.jumps = 0;
+      if (jumpBufferT > 0) { jumpBufferT = 0; jump(); }
+    }   // 착지 → 점프 횟수 리셋
   }
   if (player.moodT > 0) { player.moodT -= dt; if (player.moodT <= 0) player.mood = "idle"; }
 
@@ -1150,10 +1166,16 @@ function update(dt) {
         applyPower(it.power); continue;
       }
       // 일반 간식
-      const gain = Math.round((SPECIAL[it.emoji] || 10) * scoreMult());
+      const perfect = !it.flying && Math.abs(dx) < 15 && Math.abs(dy) < 18;
+      const baseGain = (it.rare ? 50 : (SPECIAL[it.emoji] || 10)) + (perfect ? 15 : 0);
+      const gain = Math.round(baseGain * scoreMult());
       G.score += gain; G.combo++;
       G.bestCombo = Math.max(G.bestCombo, G.combo);
       save.stats.catches++;
+      if (it.rare) {
+        G.runCoins += 2; save.coins += 2; save.stats.coinsEarned += 2;
+        todayAdd("coinsEarned", 2);
+      }
       if (G.fever > 0) save.stats.feverCatches++;
       todayAdd("catches", 1);
       if (G.fever > 0) todayAdd("feverCatches", 1);
@@ -1168,13 +1190,21 @@ function update(dt) {
         sfx.special();
       }
       player.mood = "happy"; player.moodT = .45;
-      popup(it.x, py - 50, "+" + gain + (scoreMult() > 1 ? " ✨" : ""), SPECIAL[it.emoji] ? "#f7a93d" : "#f08aa4");
-      burst(it.x, py - 30, SPECIAL[it.emoji] ? "#ffd27a" : "#ffc2d1", SPECIAL[it.emoji] ? 16 : 8);
-      SPECIAL[it.emoji] ? sfx.special() : sfx.catch();
+      popup(it.x, py - 50, (it.rare ? "🌟 희귀! " : perfect ? "✨ 퍼펙트! " : "") + "+" + gain + (it.rare ? " · +2🪙" : ""), it.rare || perfect || SPECIAL[it.emoji] ? "#d9a13b" : "#f08aa4");
+      burst(it.x, py - 30, it.rare || perfect || SPECIAL[it.emoji] ? "#ffd27a" : "#ffc2d1", it.rare || perfect || SPECIAL[it.emoji] ? 16 : 8);
+      if (it.rare || perfect || SPECIAL[it.emoji]) sfx.special(); else sfx.catch();
       buzz(SPECIAL[it.emoji] ? 25 : 12);
       if (SPECIAL[it.emoji]) say(LINES.special[(Math.random() * LINES.special.length) | 0]);
       else if (Math.random() < .3) say(LINES.food[(Math.random() * LINES.food.length) | 0], 1.4);
       if (COMBO_LINES[G.combo]) say(COMBO_LINES[G.combo], 1.8);   // 콤보 마일스톤이 우선
+      if (G.combo % 10 === 0) {
+        const comboCoins = Math.floor(G.combo / 10) * 2;
+        G.runCoins += comboCoins; save.coins += comboCoins; save.stats.coinsEarned += comboCoins;
+        todayAdd("coinsEarned", comboCoins);
+        popup(player.x, py - 92, "🔥 " + G.combo + "콤보 보너스 +" + comboCoins + "🪙", "#d9a13b");
+        sfx.coin();
+        persist();
+      }
       syncHud(); continue;
     }
 
@@ -1379,6 +1409,33 @@ function draw() {
   if (G.shake > 0) ctx.translate((Math.random() - .5) * 14 * G.shake, (Math.random() - .5) * 14 * G.shake);
 
   drawBackground();
+
+  // 점프 가능 구역과 1·2단 입력 상태를 표시해 모바일 조작 위치를 알림
+  if (G.screen === "play") {
+    const zoneTop = 78, zoneBottom = LOGIC_H * .25;
+    ctx.save();
+    ctx.fillStyle = "rgba(255,255,255,.12)";
+    rrect(ctx, 10, zoneTop, LOGIC_W - 20, zoneBottom - zoneTop, 14); ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]);
+    ctx.beginPath(); ctx.moveTo(12, zoneBottom); ctx.lineTo(LOGIC_W - 12, zoneBottom); ctx.stroke(); ctx.setLineDash([]);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = "800 12px 'Apple SD Gothic Neo', sans-serif";
+    ctx.fillStyle = "rgba(90,74,66,.62)";
+    ctx.fillText("위쪽을 톡톡 · 점프", LOGIC_W / 2, zoneTop + 18);
+    for (let i = 0; i < 2; i++) {
+      ctx.beginPath(); ctx.arc(LOGIC_W / 2 - 10 + i * 20, zoneTop + 38, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = i < player.jumps ? "#f08aa4" : "rgba(255,255,255,.9)"; ctx.fill();
+      ctx.strokeStyle = "rgba(240,138,164,.8)"; ctx.stroke();
+    }
+    ctx.restore();
+  }
+  if (G.rareWave > 0 && G.screen === "play") {
+    ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = "900 16px 'Apple SD Gothic Neo', sans-serif";
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 5; ctx.strokeText("🌟 희귀 간식 웨이브!", LOGIC_W / 2, 205);
+    ctx.fillStyle = "#d9a13b"; ctx.fillText("🌟 희귀 간식 웨이브!", LOGIC_W / 2, 205);
+    ctx.restore();
+  }
 
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   for (const it of G.items) {
