@@ -254,7 +254,8 @@
       ← → 또는 A D : 이동 · ↑ / W / Space : 점프 (두 번 누르면 2단 점프)<br>
       모바일: 드래그로 이동 · 오른쪽 점프 버튼을 두 번 누르면 2단 점프 (위쪽 탭도 가능)<br>
       주문 재료를 차례로 모아 주문 3개 완성 · 점프 공격으로 보스 격파 · 보상 선택<br>
-      버전 v5.2 (12-17)
+      보스 순서: 아노코 → 고릴라 → 검은 별<br>
+      버전 v5.3 (12-17)
     </div>
 
     <div class="sec-title">🏆 업적 <span id="achCount"></span></div>
@@ -297,7 +298,7 @@
       <div>⬆ 화면 위쪽을 두 번 터치하면 2단 점프해요</div>
       <div>✌ 두 손가락 동시 사용 — 한 손은 이동, 다른 손은 점프!</div>
       <div>🍙 → 🍓 → 🍡 순서대로 모아 주문을 완성해요</div>
-      <div>📦 주문 3개마다 보스 등장! 점프해서 세 번 공격해요</div>
+      <div>📦 주문 3개마다 아노코 → 고릴라 → 검은 별 순서로 보스가 등장해요</div>
       <div>🎁 보스를 이기면 방패·하트·자석 중 하나를 골라요</div>
       <div>💣 폭탄은 피하고 코인과 파워업도 챙겨요</div>
       <div>❤️ 간식을 놓치거나 폭탄을 맞으면 하트가 하나 줄어요</div>
@@ -349,6 +350,11 @@ fitCanvas();
 
 /* ================= 데이터 ================= */
 const FOODS = ["🍙", "🍓", "🍡", "🍪", "🍞", "🍎", "🥐", "🍩", "🍮"];
+const BOSS_SEQUENCE = [
+  { name: "아노코", emoji: "🐊", hitsNeeded: 3, speed: 1.35, sweep: .31, height: 160, color: "#70a879" },
+  { name: "고릴라 몬스터", emoji: "🦍", hitsNeeded: 4, speed: 2.0, sweep: .34, height: 160, color: "#9a7894" },
+  { name: "검은 별", emoji: "🌑", hitsNeeded: 5, speed: 2.7, sweep: .38, height: 175, color: "#6d5c91" },
+];
 const SPECIAL = { "🍰": 30, "🍮": 25 };
 
 const DIFFS = {
@@ -576,7 +582,7 @@ const G = {
   score: 0, hearts: 3, maxHearts: 4, combo: 0, bestCombo: 0,
   level: 1, time: 0, spawnT: 0, flyT: 8, rareWave: 0, rareWaveNext: 38,
   items: [], popups: [], parts: [],
-  recipe: ["🍙", "🍓", "🍡"], recipeIndex: 0, orders: 0, boss: null,
+  recipe: ["🍙", "🍓", "🍡"], recipeIndex: 0, orders: 0, bossCount: 0, boss: null,
   fx: { magnet: 0, slow: 0, star: 0, shield: false },
   fever: 0, nextFever: 30, confT: 0,
   shake: 0, flash: 0, hurtT: 0, runCoins: 0, flyHint: false, paused: false,
@@ -651,7 +657,7 @@ function startGame() {
   G.score = 0; G.maxHearts = d.hearts + (perkOf(save.selected) === "heart" ? 1 : 0); G.hearts = G.maxHearts;
   G.combo = 0; G.bestCombo = 0; G.level = 1; G.time = 0; G.spawnT = .6; G.flyT = 9; G.rareWave = 0; G.rareWaveNext = 38;
   G.items = []; G.popups = []; G.parts = [];
-  G.recipeIndex = 0; G.orders = 0; G.boss = null;
+  G.recipeIndex = 0; G.orders = 0; G.bossCount = 0; G.boss = null;
   G.fx = { magnet: 0, slow: 0, star: 0, shield: false };
   G.fever = 0; G.nextFever = 30; G.shake = 0; G.flash = 0; G.hurtT = 0; G.runCoins = 0; G.flyHint = false; G.paused = false;
   G.bubble = { text: "", t: 0 }; G.idleT = 0; G.runCatches = 0;
@@ -762,8 +768,8 @@ function syncHud() {
   coinEl.textContent = "🪙 " + save.coins;
   heartsEl.textContent = "❤️".repeat(Math.max(0, G.hearts)) + "🤍".repeat(Math.max(0, G.maxHearts - G.hearts));
   const orderEl = $("orderEl");
-  orderEl.textContent = G.boss ? `보스 ${G.boss.hits}/3 · 점프해서 부딪히기!` : `주문 🍙 → 🍓 → 🍡 · ${G.recipeIndex}/3  |  완성 ${G.orders % 3}/3`;
-  orderEl.style.borderColor = G.boss ? "#f08aa4" : "#f6d5df";
+  orderEl.textContent = G.boss ? `${G.boss.name} ${G.boss.hits}/${G.boss.hitsNeeded} · 점프 공격!` : `주문 🍙 → 🍓 → 🍡 · ${G.recipeIndex}/3  |  완성 ${G.orders % 3}/3`;
+  orderEl.style.borderColor = G.boss ? G.boss.color : "#f6d5df";
   let s = "";
   if (G.fever > 0)     s += "<span>🌈 " + Math.ceil(G.fever) + "s</span>";
   if (G.combo >= 3)    s += "<span>🔥 " + G.combo + "</span>";
@@ -1163,14 +1169,14 @@ function update(dt) {
   if (G.boss) {
     const b = G.boss;
     b.t += dt;
-    b.x = LOGIC_W / 2 + Math.sin(b.t * 1.35) * (LOGIC_W * .31);
-    b.y = LOGIC_H - 160 + Math.sin(b.t * 2.5) * 12;
+    b.x = LOGIC_W / 2 + Math.sin(b.t * b.speed) * (LOGIC_W * b.sweep);
+    b.y = LOGIC_H - b.height + Math.sin(b.t * 2.5) * 12;
     b.hitT = Math.max(0, b.hitT - dt);
     if (b.hitT <= 0 && player.y < -28 && Math.abs(player.x - b.x) < 66 && Math.abs((LOGIC_H - 90 + player.y) - b.y) < 78) {
       b.hits++; b.hitT = .75; player.vy = -390; player.jumps = Math.min(player.jumps, 1);
       burst(b.x, b.y, "#ffd27a", 18); sfx.special(); buzz(35);
-      popup(b.x, b.y - 48, `쾅! ${b.hits}/3`, "#f08aa4");
-      if (b.hits >= 3) {
+      popup(b.x, b.y - 48, `쾅! ${b.hits}/${b.hitsNeeded}`, b.color);
+      if (b.hits >= b.hitsNeeded) {
         G.boss = null; G.recipeIndex = 0; G.items.length = 0;
         G.paused = true; rewardScreen.classList.remove("hidden");
         say("보스를 이겼어! 보상을 골라봐!", 2); syncHud(); return;
@@ -1253,9 +1259,11 @@ function update(dt) {
           G.score += 100; G.runCoins += 5; save.coins += 5; persist(); sfx.coin();
           popup(LOGIC_W / 2, LOGIC_H / 2 - 110, `주문 완성! +100점 · +5🪙 (${G.orders}/3)`, "#d9a13b");
           if (G.orders % 3 === 0) {
-            G.boss = { x: LOGIC_W / 2, y: LOGIC_H - 160, t: 0, hits: 0, hitT: 0 };
+            const spec = BOSS_SEQUENCE[G.bossCount % BOSS_SEQUENCE.length];
+            G.bossCount++;
+            G.boss = { ...spec, x: LOGIC_W / 2, y: LOGIC_H - spec.height, t: 0, hits: 0, hitT: 0 };
             G.items.length = 0; G.spawnT = 1.5; G.flyT = 99;
-            popup(LOGIC_W / 2, 250, "보스 등장! 점프해서 세 번 맞혀!", "#f08aa4"); sfx.level();
+            popup(LOGIC_W / 2, 250, `${spec.name} 등장! 점프 공격!`, spec.color); sfx.level();
           }
         }
         syncHud();
@@ -1563,9 +1571,13 @@ function draw() {
 
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   if (G.boss) {
-    ctx.save(); ctx.font = "68px serif"; ctx.fillText("👹", G.boss.x, G.boss.y);
+    ctx.save();
+    if (G.boss.name === "검은 별") {
+      ctx.shadowColor = "#8d76d6"; ctx.shadowBlur = 24;
+    }
+    ctx.font = "68px serif"; ctx.fillText(G.boss.emoji, G.boss.x, G.boss.y);
     ctx.font = "900 15px sans-serif"; ctx.lineWidth = 4; ctx.strokeStyle = "#fff";
-    const label = "점프 공격 " + (3 - G.boss.hits) + "회 남음";
+    const label = G.boss.name + " · 점프 공격 " + (G.boss.hitsNeeded - G.boss.hits) + "회 남음";
     ctx.strokeText(label, G.boss.x, G.boss.y - 54);
     ctx.fillStyle = "#f08aa4"; ctx.fillText(label, G.boss.x, G.boss.y - 54); ctx.restore();
   }
