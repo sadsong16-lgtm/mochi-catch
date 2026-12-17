@@ -89,6 +89,7 @@
   #homeBtn { top:88px; right:56px; }
   #pauseBtn { top:88px; right:100px; }
   #bgmBtn { top:88px; right:144px; }
+  .order-chip { position:absolute; top:224px; left:50%; transform:translateX(-50%); pointer-events:none; white-space:nowrap; background:rgba(255,255,255,.88); border:2px solid #f6d5df; border-radius:999px; padding:6px 14px; color:#8d655d; font-size:13px; font-weight:900; box-shadow:0 3px 10px rgba(90,60,50,.1); }
   .iconbtn.off { opacity:.45; filter:grayscale(1); }
 
   /* ---------- 오버레이 화면 ---------- */
@@ -221,6 +222,7 @@
       <button id="jumpBtn" type="button" aria-label="점프, 두 번 누르면 2단 점프">
         <span class="jump-arrow">⬆</span><span class="jump-count">점프 1/2</span>
       </button>
+      <div class="order-chip" id="orderEl">주문 🍙 → 🍓 → 🍡 · 0/3</div>
       <button class="iconbtn" id="bgmBtn" title="BGM 켜기/끄기">🎵</button>
       <button class="iconbtn" id="pauseBtn" title="일시정지">⏸</button>
       <button class="iconbtn" id="mute">🔊</button>
@@ -251,8 +253,8 @@
     <div class="hint">
       ← → 또는 A D : 이동 · ↑ / W / Space : 점프 (두 번 누르면 2단 점프)<br>
       모바일: 드래그로 이동 · 오른쪽 점프 버튼을 두 번 누르면 2단 점프 (위쪽 탭도 가능)<br>
-      간식 받기 · 💣 피하기 · 🪙 코인 모으기 · 파워업 챙기기<br>
-      버전 v5.1 (12-17)
+      주문 재료를 차례로 모아 주문 3개 완성 · 점프 공격으로 보스 격파 · 보상 선택<br>
+      버전 v5.2 (12-17)
     </div>
 
     <div class="sec-title">🏆 업적 <span id="achCount"></span></div>
@@ -280,13 +282,24 @@
     <div class="hint">P 키 또는 Esc 로도 일시정지/해제할 수 있어</div>
   </div>
 
+  <div class="screen center hidden" id="rewardScreen">
+    <div class="title" style="font-size:32px">보스 격파! 🎉</div>
+    <div class="subtitle">다음 구간에 가져갈 보상을 하나 골라요</div>
+    <button class="btn reward-choice" data-reward="shield">🫧 방패 1회</button>
+    <button class="btn reward-choice" data-reward="heart">💖 하트 +1</button>
+    <button class="btn reward-choice" data-reward="magnet">🧲 자석 20초</button>
+  </div>
+
   <div class="screen center hidden" id="tutScreen">
     <div class="title" style="font-size:30px">📖 놀이 방법</div>
     <div class="stats" style="font-size:14px; gap:9px; text-align:left">
       <div>🕹 화면을 드래그하면 이동해요</div>
       <div>⬆ 화면 위쪽을 두 번 터치하면 2단 점프해요</div>
       <div>✌ 두 손가락 동시 사용 — 한 손은 이동, 다른 손은 점프!</div>
-      <div>🍙 간식을 받고 · 💣 폭탄은 피해요</div>
+      <div>🍙 → 🍓 → 🍡 순서대로 모아 주문을 완성해요</div>
+      <div>📦 주문 3개마다 보스 등장! 점프해서 세 번 공격해요</div>
+      <div>🎁 보스를 이기면 방패·하트·자석 중 하나를 골라요</div>
+      <div>💣 폭탄은 피하고 코인과 파워업도 챙겨요</div>
       <div>❤️ 간식을 놓치거나 폭탄을 맞으면 하트가 하나 줄어요</div>
       <div>🪙 코인을 모으면 새 캐릭터가 해금돼요</div>
       <div>🌈 피버 타임엔 점수 2배에 폭탄이 안 봐요!</div>
@@ -435,7 +448,7 @@ function shadeColor(hex, p) {
 const $ = id => document.getElementById(id);
 const hud = $("hud"), scoreEl = $("scoreEl"), lvEl = $("lvEl"), coinEl = $("coinEl"),
       heartsEl = $("heartsEl"), chipsEl = $("chipsEl"), lvFill = $("lvFill"), statusbar = $("statusbar"),
-      menuScreen = $("menuScreen"), overScreen = $("overScreen"), pauseScreen = $("pauseScreen"),
+      menuScreen = $("menuScreen"), overScreen = $("overScreen"), pauseScreen = $("pauseScreen"), rewardScreen = $("rewardScreen"),
       finalScore = $("finalScore"), statCombo = $("statCombo"), statCoins = $("statCoins"),
       bestMenu = $("bestMenu"), bestOver = $("bestOver"), menuCoins = $("menuCoins"),
       charRow = $("charRow"), diffRow = $("diffRow"), toastEl = $("toast");
@@ -563,6 +576,7 @@ const G = {
   score: 0, hearts: 3, maxHearts: 4, combo: 0, bestCombo: 0,
   level: 1, time: 0, spawnT: 0, flyT: 8, rareWave: 0, rareWaveNext: 38,
   items: [], popups: [], parts: [],
+  recipe: ["🍙", "🍓", "🍡"], recipeIndex: 0, orders: 0, boss: null,
   fx: { magnet: 0, slow: 0, star: 0, shield: false },
   fever: 0, nextFever: 30, confT: 0,
   shake: 0, flash: 0, hurtT: 0, runCoins: 0, flyHint: false, paused: false,
@@ -637,6 +651,7 @@ function startGame() {
   G.score = 0; G.maxHearts = d.hearts + (perkOf(save.selected) === "heart" ? 1 : 0); G.hearts = G.maxHearts;
   G.combo = 0; G.bestCombo = 0; G.level = 1; G.time = 0; G.spawnT = .6; G.flyT = 9; G.rareWave = 0; G.rareWaveNext = 38;
   G.items = []; G.popups = []; G.parts = [];
+  G.recipeIndex = 0; G.orders = 0; G.boss = null;
   G.fx = { magnet: 0, slow: 0, star: 0, shield: false };
   G.fever = 0; G.nextFever = 30; G.shake = 0; G.flash = 0; G.hurtT = 0; G.runCoins = 0; G.flyHint = false; G.paused = false;
   G.bubble = { text: "", t: 0 }; G.idleT = 0; G.runCatches = 0;
@@ -645,6 +660,7 @@ function startGame() {
   menuScreen.classList.add("hidden");
   overScreen.classList.add("hidden");
   pauseScreen.classList.add("hidden");
+  rewardScreen.classList.add("hidden");
   hud.style.display = "block";
   syncHud();
   beep(700, .08, "sine", .12);
@@ -658,6 +674,7 @@ function toMenu() {
   hud.style.display = "none";
   overScreen.classList.add("hidden");
   pauseScreen.classList.add("hidden");
+  rewardScreen.classList.add("hidden");
   menuScreen.classList.remove("hidden");
   persist();          // abandoned run의 스탯도 저장
   refreshMenu();
@@ -689,6 +706,14 @@ $("homeBtn").addEventListener("click", toMenu);
 $("pauseBtn").addEventListener("click", () => setPaused(!G.paused));
 $("resumeBtn").addEventListener("click", () => setPaused(false));
 $("pauseMenuBtn").addEventListener("click", () => { G.paused = false; pauseScreen.classList.add("hidden"); toMenu(); });
+document.querySelectorAll(".reward-choice").forEach(button => button.addEventListener("click", () => {
+  const reward = button.dataset.reward;
+  if (reward === "shield") G.fx.shield = true;
+  if (reward === "heart") { G.maxHearts = Math.min(6, G.maxHearts + 1); G.hearts = Math.min(G.maxHearts, G.hearts + 1); }
+  if (reward === "magnet") G.fx.magnet = Math.max(G.fx.magnet, 20);
+  rewardScreen.classList.add("hidden"); G.paused = false; G.spawnT = 1; G.flyT = 7;
+  syncHud(); say("보상 장착! 다음 주문으로!", 1.7); last = performance.now();
+}));
 $("resetBtn").addEventListener("click", () => {
   if (!confirm("정말 초기화할까요?\n코인·캐릭터·업적·최고 점수가 모두 사라져요.")) return;
   try {
@@ -736,6 +761,9 @@ function syncHud() {
   if (pct !== lastLvPct) { lastLvPct = pct; lvFill.style.width = pct + "%"; }
   coinEl.textContent = "🪙 " + save.coins;
   heartsEl.textContent = "❤️".repeat(Math.max(0, G.hearts)) + "🤍".repeat(Math.max(0, G.maxHearts - G.hearts));
+  const orderEl = $("orderEl");
+  orderEl.textContent = G.boss ? `보스 ${G.boss.hits}/3 · 점프해서 부딪히기!` : `주문 🍙 → 🍓 → 🍡 · ${G.recipeIndex}/3  |  완성 ${G.orders % 3}/3`;
+  orderEl.style.borderColor = G.boss ? "#f08aa4" : "#f6d5df";
   let s = "";
   if (G.fever > 0)     s += "<span>🌈 " + Math.ceil(G.fever) + "s</span>";
   if (G.combo >= 3)    s += "<span>🔥 " + G.combo + "</span>";
@@ -959,7 +987,8 @@ function spawnItem() {
     const p = pickPower();
     it = { emoji: p.emoji, power: p };
   } else {
-    it = { emoji: Math.random() < .08 ? "🍰" : FOODS[(Math.random() * FOODS.length) | 0] };
+    const needed = G.recipe[G.recipeIndex] || G.recipe[0];
+    it = { emoji: Math.random() < .78 ? needed : FOODS[(Math.random() * FOODS.length) | 0] };
   }
   G.items.push({
     ...it,
@@ -1055,7 +1084,7 @@ function startFever() {
 
 function update(dt) {
   G.t += dt;
-  if (G.screen !== "play") return;
+  if (G.screen !== "play" || G.paused) return;
   jumpBufferT = Math.max(0, jumpBufferT - dt);
 
   G.time += dt;
@@ -1096,12 +1125,14 @@ function update(dt) {
   }
 
   // 하늘 간식 (점프해서 잡기)
-  G.flyT -= dt;
-  if (G.flyT <= 0) { spawnFlyer(); G.flyT = 9 + Math.random() * 6; }
+  if (!G.boss) {
+    G.flyT -= dt;
+    if (G.flyT <= 0) { spawnFlyer(); G.flyT = 9 + Math.random() * 6; }
+  }
 
   // 스폰
   G.spawnT -= dt;
-  if (G.spawnT <= 0) {
+  if (!G.boss && G.spawnT <= 0) {
     spawnItem();
     let base = Math.max(.55, 1.15 - G.level * .06) * (.7 + Math.random() * .6);
     if (G.fever > 0) base *= .5;
@@ -1128,6 +1159,25 @@ function update(dt) {
     }   // 착지 → 점프 횟수 리셋
   }
   if (player.moodT > 0) { player.moodT -= dt; if (player.moodT <= 0) player.mood = "idle"; }
+
+  if (G.boss) {
+    const b = G.boss;
+    b.t += dt;
+    b.x = LOGIC_W / 2 + Math.sin(b.t * 1.35) * (LOGIC_W * .31);
+    b.y = LOGIC_H - 160 + Math.sin(b.t * 2.5) * 12;
+    b.hitT = Math.max(0, b.hitT - dt);
+    if (b.hitT <= 0 && player.y < -28 && Math.abs(player.x - b.x) < 66 && Math.abs((LOGIC_H - 90 + player.y) - b.y) < 78) {
+      b.hits++; b.hitT = .75; player.vy = -390; player.jumps = Math.min(player.jumps, 1);
+      burst(b.x, b.y, "#ffd27a", 18); sfx.special(); buzz(35);
+      popup(b.x, b.y - 48, `쾅! ${b.hits}/3`, "#f08aa4");
+      if (b.hits >= 3) {
+        G.boss = null; G.recipeIndex = 0; G.items.length = 0;
+        G.paused = true; rewardScreen.classList.remove("hidden");
+        say("보스를 이겼어! 보상을 골라봐!", 2); syncHud(); return;
+      }
+      syncHud();
+    }
+  }
 
   // 간식 이동 & 충돌
   const py = LOGIC_H - 90 + player.y;
@@ -1194,6 +1244,25 @@ function update(dt) {
         applyPower(it.power); continue;
       }
       // 일반 간식
+      const needed = G.recipe[G.recipeIndex];
+      if (it.emoji === needed) {
+        G.recipeIndex++;
+        popup(it.x, py - 88, `주문 재료 ${G.recipeIndex}/3 ✓`, "#7eaa82");
+        if (G.recipeIndex >= G.recipe.length) {
+          G.recipeIndex = 0; G.orders++;
+          G.score += 100; G.runCoins += 5; save.coins += 5; persist(); sfx.coin();
+          popup(LOGIC_W / 2, LOGIC_H / 2 - 110, `주문 완성! +100점 · +5🪙 (${G.orders}/3)`, "#d9a13b");
+          if (G.orders % 3 === 0) {
+            G.boss = { x: LOGIC_W / 2, y: LOGIC_H - 160, t: 0, hits: 0, hitT: 0 };
+            G.items.length = 0; G.spawnT = 1.5; G.flyT = 99;
+            popup(LOGIC_W / 2, 250, "보스 등장! 점프해서 세 번 맞혀!", "#f08aa4"); sfx.level();
+          }
+        }
+        syncHud();
+      } else {
+        G.combo = 0;
+        popup(it.x, py - 75, `주문은 ${needed} 차례야!`, "#bd8c80");
+      }
       const perfect = !it.flying && Math.abs(dx) < 15 && Math.abs(dy) < 18;
       const baseGain = (it.rare ? 50 : (SPECIAL[it.emoji] || 10)) + (perfect ? 15 : 0);
       const gain = Math.round(baseGain * scoreMult());
@@ -1493,6 +1562,13 @@ function draw() {
   }
 
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  if (G.boss) {
+    ctx.save(); ctx.font = "68px serif"; ctx.fillText("👹", G.boss.x, G.boss.y);
+    ctx.font = "900 15px sans-serif"; ctx.lineWidth = 4; ctx.strokeStyle = "#fff";
+    const label = "점프 공격 " + (3 - G.boss.hits) + "회 남음";
+    ctx.strokeText(label, G.boss.x, G.boss.y - 54);
+    ctx.fillStyle = "#f08aa4"; ctx.fillText(label, G.boss.x, G.boss.y - 54); ctx.restore();
+  }
   for (const it of G.items) {
     ctx.save();
     ctx.translate(it.x, it.y);
