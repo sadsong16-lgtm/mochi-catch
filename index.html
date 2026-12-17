@@ -594,8 +594,8 @@ canvas.addEventListener("contextmenu", e => e.preventDefault());
 function jump() {
   if (G.screen !== "play" || G.paused) return;
   if (player.jumps >= 2) return;                  // 최대 2단 점프 (연타/키반복으로 안 올라감)
-  const v = player.jumps === 0 ? -580 : -520;     // 1단 반동 강화 (하늘 간식까지 여유롭게)
-  player.vy = Math.min(player.vy, v);              // 빠른 연타여도 올라가는 속도가 깎이지 않음
+  const firstJump = player.jumps === 0;
+  player.vy = firstJump ? Math.min(player.vy, -580) : -620; // 두 번째 상단 탭은 확실한 2단 반동
   player.jumps++;
   if (player.jumps === 2) burst(player.x, LOGIC_H - 90 + player.y + 14, "#ffffff", 8);   // 2단 점프 발구름
   sfx.jump();
