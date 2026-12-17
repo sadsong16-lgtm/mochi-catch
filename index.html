@@ -33,6 +33,20 @@
   /* ---------- 스테이지 & 상태바 ---------- */
   #stage { position:relative; }
   #hud { position:absolute; inset:0; pointer-events:none; display:none; }
+  #jumpBtn {
+    position:absolute; top:134px; right:16px; width:82px; height:82px;
+    display:none; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+    border:3px solid rgba(255,255,255,.95); border-radius:50%;
+    color:#fff; background:linear-gradient(145deg,#ff9db4,#f06f93);
+    box-shadow:0 5px 14px rgba(210,95,130,.38), inset 0 2px 3px rgba(255,255,255,.4);
+    font-family:inherit; font-size:14px; font-weight:900; line-height:1.1;
+    text-shadow:0 1px 2px rgba(110,50,70,.3);
+    pointer-events:auto; touch-action:manipulation; cursor:pointer; z-index:5;
+  }
+  #jumpBtn .jump-arrow { font-size:25px; line-height:1; }
+  #jumpBtn .jump-count { font-size:11px; }
+  #jumpBtn.spent { background:linear-gradient(145deg,#cbbbc2,#a998a1); box-shadow:0 3px 9px rgba(90,70,80,.22); }
+  @media (hover:none) and (pointer:coarse) { #jumpBtn { display:flex; } }
   .statusbar {
     position:absolute; top:10px; left:10px; right:10px;
     background:rgba(255,255,255,.85); border-radius:14px;
@@ -205,6 +219,9 @@
           <div class="chips" id="chipsEl"></div>
         </div>
       </div>
+      <button id="jumpBtn" type="button" aria-label="점프, 두 번 누르면 2단 점프">
+        <span class="jump-arrow">⬆</span><span class="jump-count">점프 1/2</span>
+      </button>
       <button class="iconbtn" id="bgmBtn" title="BGM 켜기/끄기">🎵</button>
       <button class="iconbtn" id="pauseBtn" title="일시정지">⏸</button>
       <button class="iconbtn" id="mute">🔊</button>
@@ -234,7 +251,7 @@
     <div class="best" id="bestMenu"></div>
     <div class="hint">
       ← → 또는 A D : 이동 · ↑ / W / Space : 점프 (두 번 누르면 2단 점프)<br>
-      모바일: 드래그로 이동 · 화면 위를 두 번 터치하면 2단 점프! (두 손가락 동시 사용 가능)<br>
+      모바일: 드래그로 이동 · 오른쪽 점프 버튼을 두 번 누르면 2단 점프 (위쪽 탭도 가능)<br>
       간식 받기 · 💣 피하기 · 🪙 코인 모으기 · 파워업 챙기기<br>
       버전 v4.9 (12-17)
     </div>
@@ -423,6 +440,16 @@ const hud = $("hud"), scoreEl = $("scoreEl"), lvEl = $("lvEl"), coinEl = $("coin
       finalScore = $("finalScore"), statCombo = $("statCombo"), statCoins = $("statCoins"),
       bestMenu = $("bestMenu"), bestOver = $("bestOver"), menuCoins = $("menuCoins"),
       charRow = $("charRow"), diffRow = $("diffRow"), toastEl = $("toast");
+const jumpBtn = $("jumpBtn");
+function refreshJumpButton() {
+  if (!jumpBtn) return;
+  jumpBtn.classList.toggle("spent", player.jumps >= 2);
+  jumpBtn.querySelector(".jump-count").textContent = player.jumps >= 2 ? "다시 착지" : "점프 " + (player.jumps + 1) + "/2";
+}
+jumpBtn.addEventListener("pointerdown", e => {
+  e.preventDefault(); e.stopPropagation();
+  if (G.screen === "play" && !G.paused) jump();
+});
 
 let toastTimer = null;
 function toast(msg) {
@@ -598,6 +625,7 @@ function jump() {
   const firstJump = player.jumps === 0;
   player.vy = firstJump ? Math.min(player.vy, -580) : -620; // 두 번째 상단 탭은 확실한 2단 반동
   player.jumps++;
+  refreshJumpButton();
   if (player.jumps === 2) burst(player.x, LOGIC_H - 90 + player.y + 14, "#ffffff", 8);   // 2단 점프 발구름
   sfx.jump();
 }
@@ -1096,6 +1124,7 @@ function update(dt) {
     player.y += player.vy * dt;
     if (player.y >= 0) {
       player.y = 0; player.vy = 0; player.jumps = 0;
+      refreshJumpButton();
       if (jumpBufferT > 0) { jumpBufferT = 0; jump(); }
     }   // 착지 → 점프 횟수 리셋
   }
