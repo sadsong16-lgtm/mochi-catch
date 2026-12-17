@@ -35,7 +35,7 @@
   #hud { position:absolute; inset:0; pointer-events:none; display:none; }
   #jumpBtn {
     position:absolute; top:134px; right:16px; width:82px; height:82px;
-    display:none; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
     border:3px solid rgba(255,255,255,.95); border-radius:50%;
     color:#fff; background:linear-gradient(145deg,#ff9db4,#f06f93);
     box-shadow:0 5px 14px rgba(210,95,130,.38), inset 0 2px 3px rgba(255,255,255,.4);
@@ -46,7 +46,6 @@
   #jumpBtn .jump-arrow { font-size:25px; line-height:1; }
   #jumpBtn .jump-count { font-size:11px; }
   #jumpBtn.spent { background:linear-gradient(145deg,#cbbbc2,#a998a1); box-shadow:0 3px 9px rgba(90,70,80,.22); }
-  @media (hover:none) and (pointer:coarse) { #jumpBtn { display:flex; } }
   .statusbar {
     position:absolute; top:10px; left:10px; right:10px;
     background:rgba(255,255,255,.85); border-radius:14px;
@@ -253,7 +252,7 @@
       ← → 또는 A D : 이동 · ↑ / W / Space : 점프 (두 번 누르면 2단 점프)<br>
       모바일: 드래그로 이동 · 오른쪽 점프 버튼을 두 번 누르면 2단 점프 (위쪽 탭도 가능)<br>
       간식 받기 · 💣 피하기 · 🪙 코인 모으기 · 파워업 챙기기<br>
-      버전 v4.9 (12-17)
+      버전 v5.0 (12-17)
     </div>
 
     <div class="sec-title">🏆 업적 <span id="achCount"></span></div>
