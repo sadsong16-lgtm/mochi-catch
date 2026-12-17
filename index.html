@@ -1312,6 +1312,32 @@ const characterSprites = new Image();
 characterSprites.addEventListener("load", () => buildCharRow());
 characterSprites.src = "./assets/character-sprites.png";
 
+function drawSpriteHurt(g, color) {
+  const ink = "#4a3028";
+  // 덮어쓸 얼굴 부분만 캐릭터 바탕색으로 정리해 원본 스프라이트의 형태는 유지
+  g.fillStyle = color;
+  for (const s of [-1, 1]) {
+    g.beginPath(); g.ellipse(s * 10, -14, 6, 6, 0, 0, Math.PI * 2); g.fill();
+  }
+  g.beginPath(); g.ellipse(0, -4, 7, 6, 0, 0, Math.PI * 2); g.fill();
+
+  g.strokeStyle = ink; g.lineWidth = 2.8; g.lineCap = "round"; g.lineJoin = "round";
+  for (const s of [-1, 1]) {
+    // 꽉 감은 눈과 찡그린 눈썹
+    g.beginPath(); g.moveTo(s * 15, -25); g.lineTo(s * 7, -22); g.stroke();
+    g.beginPath(); g.moveTo(s * 15, -14);
+    g.quadraticCurveTo(s * 11, -19, s * 8, -14);
+    g.quadraticCurveTo(s * 5, -9, s * 2, -14); g.stroke();
+  }
+  g.beginPath(); g.moveTo(-4, -4); g.quadraticCurveTo(0, 2, 4, -4); g.stroke();
+
+  // 땀방울
+  g.fillStyle = "#91cce8"; g.strokeStyle = "#fff"; g.lineWidth = 1.2;
+  for (const s of [-1, 1]) {
+    g.beginPath(); g.ellipse(s * 25, -23, 3.3, 5, s * .3, 0, Math.PI * 2); g.fill(); g.stroke();
+  }
+}
+
 function drawMochi(g, x, y, o = {}) {
   const color = o.color || "#ffffff";
   const shade = o.shade || shadeColor(color, -.06);
@@ -1324,9 +1350,10 @@ function drawMochi(g, x, y, o = {}) {
   g.scale(scale, scale);
 
   const spriteIndex = { chiikawa: 0, hachiware: 1, usagi: 2 }[kind];
-  if (o.useSprite !== false && mood !== "hurt" && spriteIndex !== undefined && characterSprites.complete && characterSprites.naturalWidth) {
+  if (o.useSprite !== false && spriteIndex !== undefined && characterSprites.complete && characterSprites.naturalWidth) {
     const cellW = characterSprites.naturalWidth / 3;
     g.drawImage(characterSprites, spriteIndex * cellW, 0, cellW, characterSprites.naturalHeight, -50, -55, 100, 85);
+    if (mood === "hurt") drawSpriteHurt(g, color);
     g.restore();
     return;
   }
