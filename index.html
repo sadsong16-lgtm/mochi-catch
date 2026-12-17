@@ -252,7 +252,7 @@
       ← → 또는 A D : 이동 · ↑ / W / Space : 점프 (두 번 누르면 2단 점프)<br>
       모바일: 드래그로 이동 · 오른쪽 점프 버튼을 두 번 누르면 2단 점프 (위쪽 탭도 가능)<br>
       간식 받기 · 💣 피하기 · 🪙 코인 모으기 · 파워업 챙기기<br>
-      버전 v5.0 (12-17)
+      버전 v5.1 (12-17)
     </div>
 
     <div class="sec-title">🏆 업적 <span id="achCount"></span></div>
@@ -1625,11 +1625,25 @@ refreshMenu();
 
 /* PWA: 서비스 워커 등록 (http/https 일 때만, file://에서는 조용히 무시) */
 if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
-  navigator.serviceWorker.addEventListener("controllerchange", () => location.reload());
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" })
-      .then(registration => registration.update())
-      .catch(() => {});
+  let pageRegistration = null;
+  let pageReloading = false;
+  const checkPageUpdate = () => {
+    if (pageRegistration && document.visibilityState === "visible") {
+      pageRegistration.update().catch(() => {});
+    }
+  };
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (pageReloading) return;
+    pageReloading = true;
+    location.reload();
+  });
+  document.addEventListener("visibilitychange", checkPageUpdate);
+  setInterval(checkPageUpdate, 120000);
+  window.addEventListener("load", async () => {
+    try {
+      pageRegistration = await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
+      await pageRegistration.update();
+    } catch (_) {}
   });
 }
 </script>
