@@ -296,7 +296,7 @@
       모바일: 드래그로 이동 · 오른쪽 점프 버튼을 두 번 누르면 2단 점프 (위쪽 탭도 가능)<br>
       주문 재료를 차례로 모아 주문 <span class="orders-per-boss">7</span>개 완성 · 점프 공격으로 보스 격파 · 보상 선택<br>
       보스 순서: <span class="boss-order"></span><br>
-      버전 v5.8 (12-18)
+      버전 v5.9 (12-18)
     </div>
 
     <div class="sec-title">🏆 업적 <span id="achCount"></span></div>
@@ -349,7 +349,7 @@
       <div>💣 폭탄은 피하고 코인과 파워업도 챙겨요</div>
       <div>❤️ 간식을 놓치거나 폭탄을 맞으면 하트가 하나 줄어요</div>
       <div>🪙 코인으로 새 캐릭터를 해금하거나, 게임 오버 때 한 번 이어서 할 수 있어요</div>
-      <div>🌈 피버 타임엔 점수 2배에 폭탄이 안 봐요!</div>
+      <div>🌈 주문 간식을 차례대로 <span class="fever-need">15</span>개 받으면 피버! 점수 2배에 폭탄이 없어요</div>
     </div>
     <button class="btn" id="tutOk">알겠어요! 갈까요!</button>
     <button class="btn small ghost" id="tutClose">닫기</button>
@@ -404,7 +404,11 @@ const BOSS_SEQUENCE = [
 document.querySelectorAll(".boss-order").forEach(el => { el.textContent = BOSS_SEQUENCE.map(b => b.name).join(" → "); });   // 안내 문구의 보스 이름을 위 목록과 맞춘다
 const BOSS_MAX_LAP = 3;       // 보스 3종을 한 바퀴 돌 때마다 강해지는데, 그 횟수의 상한
 const FIRST_RECIPE = ["🍙", "🍓", "🍡"];   // 판의 첫 주문은 늘 같고, 그 뒤로는 주문마다 재료가 바뀐다
+const HIGH_FLY_Y = LOGIC_H - 300;   // 1단 점프(약 116px)로는 닿지 않고 2단 점프로만 닿는 높이
+const FEVER_NEED = 15;        // 주문 재료를 차례대로 이만큼 받으면 피버가 시작된다
+const PERFECT_DX = 12, PERFECT_BONUS = 10;   // 간식을 몸 한가운데로 받으면 퍼펙트
 const ORDERS_PER_BOSS = 7;   // 주문을 이만큼 완성할 때마다 보스가 등장한다
+document.querySelectorAll(".fever-need").forEach(el => { el.textContent = FEVER_NEED; });
 document.querySelectorAll(".orders-per-boss").forEach(el => { el.textContent = ORDERS_PER_BOSS; });   // 안내 문구의 숫자를 상수와 맞춘다
 const SPECIAL = { "🍰": 30, "🍮": 25 };
 
@@ -447,12 +451,12 @@ const ACHS = [
   { id: "coin100",  icon: "💰", name: "코인 수집가",   desc: "코인 100개 모으기",       prog: s => Math.min(s.stats.coinsEarned, 100) + " / 100", check: s => s.stats.coinsEarned >= 100 },
   { id: "flyer5",   icon: "🍭", name: "하늘 사냥꾼",   desc: "하늘 간식 5개 잡기",      prog: s => Math.min(s.stats.flyers, 5) + " / 5", check: s => s.stats.flyers >= 5 },
   { id: "power10",  icon: "🎁", name: "파워업 매니아", desc: "파워업 10개 사용",        prog: s => Math.min(s.stats.powers, 10) + " / 10", check: s => s.stats.powers >= 10 },
-  { id: "combo10",  icon: "🔥", name: "콤보 x10",      desc: "콤보 10 연속 달성",       check: (s, g) => g.bestCombo >= 10 },
-  { id: "combo30",  icon: "🌟", name: "콤보 x30",      desc: "콤보 30 연속 달성",       check: (s, g) => g.bestCombo >= 30 },
+  { id: "combo10",  icon: "🔥", name: "콤보 x30",      desc: "콤보 30 연속 달성",       check: (s, g) => g.bestCombo >= 30 },
+  { id: "combo30",  icon: "🌟", name: "콤보 x100",     desc: "콤보 100 연속 달성",      check: (s, g) => g.bestCombo >= 100 },
   { id: "lv5",      icon: "🚀", name: "성장하는 모찌", desc: "한 판에서 Lv.5 도달",     check: (s, g) => g.level >= 5 },
   { id: "fever20",  icon: "🌈", name: "피버 파티",     desc: "피버하는 동안 간식 20개 받기", prog: s => Math.min(s.stats.feverCatches, 20) + " / 20", check: s => s.stats.feverCatches >= 20 },
-  { id: "score3k",  icon: "💯", name: "3000점 달성",   desc: "한 판 3,000점 이상",     check: (s, g) => g.score >= 3000 },
-  { id: "score10k", icon: "🏅", name: "10000점 달성",  desc: "한 판 10,000점 이상",    check: (s, g) => g.score >= 10000 },
+  { id: "score3k",  icon: "💯", name: "10000점 달성",  desc: "한 판 10,000점 이상",    check: (s, g) => g.score >= 10000 },
+  { id: "score10k", icon: "🏅", name: "30000점 달성",  desc: "한 판 30,000점 이상",    check: (s, g) => g.score >= 30000 },
   { id: "games10",  icon: "🎮", name: "단골손님",      desc: "게임 10판 플레이",         prog: s => Math.min(s.stats.games, 10) + " / 10", check: s => s.stats.games >= 10 },
   { id: "allchars", icon: "💕", name: "전체 해금",     desc: "모든 캐릭터 해금",         prog: s => CHARS.filter(c => !c.custom && s.unlocked.includes(c.id)).length + " / " + CHARS.filter(c => !c.custom).length, check: s => CHARS.every(c => c.custom || s.unlocked.includes(c.id)) },
   { id: "custom",   icon: "🎨", name: "패션 모찌",     desc: "나만의 캐릭터 만들기",     check: s => s.customUsed === true },
@@ -471,13 +475,12 @@ const LINES = {
   fever: ["피버 타임!!🌈"],
   idle:  ["라라라~♫", "좋은 날이다☁️", "...", "간식, 간식🍙", "심심하다~"],
 };
-const COMBO_LINES = { 10: "콤보 10!🔥", 20: "콤보 20!!✨", 30: "콤보 30!!!🌟", 50: "콤보 50!!!!👑" };
+const COMBO_LINES = { 10: "콤보 10!🔥", 20: "콤보 20!!✨", 30: "콤보 30!!!🌟", 50: "콤보 50!!!!👑", 100: "콤보 100!!!!!🏆" };
 
 /* ================= 세이브 ================= */
 let save;
 try {
   save = JSON.parse(localStorage.getItem("mochi-catch-save")) || {};
-  save.best = save.best ?? (Number(localStorage.getItem("mochi-best")) || 0);
 } catch (_) { save = {}; }
 save.coins = save.coins ?? 0;
 save.unlocked = save.unlocked ?? ["mochi"];
@@ -502,6 +505,19 @@ save.customUsed = save.customUsed === true;
 if (!CHARS.some(c => c.id === save.selected && (c.custom || save.unlocked.includes(c.id)))) save.selected = "mochi";
 save.diff = save.diff ?? "normal";
 save.relax = save.relax ?? false;
+/* 최고 기록은 모드별로 따로 둔다 (입문·노말·하드·편안한 모드). 예전의 하나짜리 기록은 지금 고른 모드의 기록으로 옮긴다 */
+const BEST_MODES = ["easy", "normal", "hard", "relax"];
+function bestMode() { return save.relax ? "relax" : (DIFFS[save.diff] ? save.diff : "normal"); }
+function bestLabel() { return save.relax ? "편안한 모드" : (DIFFS[save.diff] || DIFFS.normal).label; }
+{
+  const old = save.bests && typeof save.bests === "object" ? save.bests : {};
+  const bests = {};
+  for (const m of BEST_MODES) bests[m] = Number.isFinite(old[m]) && old[m] > 0 ? Math.floor(old[m]) : 0;
+  let legacy = Number(save.best);
+  if (!(legacy > 0)) { try { legacy = Number(localStorage.getItem("mochi-best")); } catch (_) { legacy = 0; } }
+  if (legacy > 0 && !save.bests) bests[bestMode()] = Math.floor(legacy);
+  save.bests = bests; delete save.best;
+}
 save.tutSeen = save.tutSeen ?? false;
 save.bgm = save.bgm ?? true;
 save.ach = save.ach ?? [];
@@ -666,8 +682,8 @@ const G = {
   items: [], popups: [], parts: [],
   recipe: ["🍙", "🍓", "🍡"], recipeIndex: 0, orders: 0, bossCount: 0, boss: null,
   fx: { magnet: 0, slow: 0, star: 0, shield: false },
-  fever: 0, nextFever: 30, confT: 0,
-  shake: 0, flash: 0, hurtT: 0, runCoins: 0, flyHint: false, paused: false,
+  fever: 0, feverGauge: 0, confT: 0,
+  shake: 0, flash: 0, hurtT: 0, runCoins: 0, flyHint: false, highHint: false, paused: false,
   reward: false,   // 보스 격파 후 보상을 고르는 중 (이때는 paused도 true)
   continued: false,   // 이번 판에서 이어하기를 이미 썼는지
   coinCarry: 0,       // 행운 특성 보너스 중 아직 1코인이 안 된 나머지 (10분의 1코인 단위)
@@ -751,7 +767,7 @@ function startGame() {
   G.items = []; G.popups = []; G.parts = [];
   G.recipe = FIRST_RECIPE.slice(); G.recipeIndex = 0; G.orders = 0; G.bossCount = 0; G.boss = null;
   G.fx = { magnet: 0, slow: 0, star: 0, shield: false };
-  G.fever = 0; G.nextFever = 30; G.shake = 0; G.flash = 0; G.hurtT = 0; G.runCoins = 0; G.flyHint = false; G.paused = false; G.reward = false;
+  G.fever = 0; G.feverGauge = 0; G.shake = 0; G.flash = 0; G.hurtT = 0; G.runCoins = 0; G.flyHint = false; G.highHint = false; G.paused = false; G.reward = false;
   G.continued = false; G.coinCarry = 0;
   G.bubble = { text: "", t: 0 }; G.idleT = 0; G.runCatches = 0;
   save.stats.games++; todayAdd("games", 1); persist();
@@ -789,14 +805,15 @@ function setPaused(p) {
 function gameOver() {
   G.screen = "over";
   sfx.over(); buzz(200);
-  const isRecord = G.score > save.best;
-  if (isRecord) { save.best = G.score; try { localStorage.setItem("mochi-best", String(save.best)); } catch (_) {} }
+  const mode = bestMode();
+  const isRecord = G.score > save.bests[mode];
+  if (isRecord) save.bests[mode] = G.score;
   persist();
   checkAch();
   finalScore.textContent = "점수 " + G.score + "점";
   statCombo.textContent = "최고 콤보: " + G.bestCombo + "연속";
   statCoins.textContent = "이번에 번 코인: +" + G.runCoins + " 🪙";
-  bestOver.textContent = "최고 기록: " + save.best + "점" + (isRecord && G.score > 0 ? " 🎉 신기록!" : "");
+  bestOver.textContent = "최고 기록 (" + bestLabel() + "): " + save.bests[mode].toLocaleString("ko-KR") + "점" + (isRecord && G.score > 0 ? " 🎉 신기록!" : "");
   refreshContinue();
   startLockUntil = performance.now() + 900;   // 점프하려던 Space가 곧바로 재시작으로 이어지지 않게 잠깐 막는다
   clearTimeout(overTimer);
@@ -874,7 +891,7 @@ function updateRelaxBtn() {
   b.classList.toggle("sel", !!save.relax);
 }
 $("relaxBtn").addEventListener("click", () => {
-  save.relax = !save.relax; persist();
+  save.relax = !save.relax; persist(); refreshBest();
   updateRelaxBtn();
   beep(save.relax ? 880 : 500, .07, "sine", .12);
   toast(save.relax ? "편안한 모드 켜짐! 놓쳐도 괜찮아요 🌿" : "편안한 모드 꺼짐");
@@ -899,6 +916,7 @@ function syncHud() {
   orderEl.style.borderColor = G.boss ? G.boss.color : "#f6d5df";
   let s = "";
   if (G.fever > 0)     s += "<span>🌈 " + Math.ceil(G.fever) + "s</span>";
+  else                 s += "<span>🌈 " + G.feverGauge + "/" + FEVER_NEED + "</span>";
   if (G.combo >= 3)    s += "<span>🔥 " + G.combo + "</span>";
   if (G.fx.shield)     s += "<span>🫧</span>";
   if (G.fx.magnet > 0) s += "<span>🧲 " + Math.ceil(G.fx.magnet) + "s</span>";
@@ -996,14 +1014,18 @@ function buildDiffRow() {
     const b = document.createElement("button");
     b.className = "diff" + (save.diff === id ? " sel" : "");
     b.textContent = d.label;
-    b.addEventListener("click", () => { save.diff = id; persist(); buildDiffRow(); beep(700, .05, "sine", .1); });
+    b.addEventListener("click", () => { save.diff = id; persist(); buildDiffRow(); refreshBest(); beep(700, .05, "sine", .1); });
     diffRow.appendChild(b);
   }
 }
 
+function refreshBest() {   // 난이도나 편안한 모드를 바꾸면 그 모드의 기록으로 바뀐다
+  const best = save.bests[bestMode()];
+  bestMenu.textContent = best > 0 ? "최고 기록 (" + bestLabel() + "): " + best.toLocaleString("ko-KR") + "점" : "";
+}
 function refreshMenu() {
   menuCoins.textContent = "🪙 " + save.coins + " 코인";
-  bestMenu.textContent = save.best > 0 ? "최고 기록: " + save.best + "점" : "";
+  refreshBest();
   buildCharRow(); buildDiffRow(); buildAchGrid(); refreshDailyUI(); updateRelaxBtn();
 }
 /* refreshMenu() 호출은 스크립트 맨 끝으로 이동됨 (선언 전 참조 방지) */
@@ -1083,11 +1105,11 @@ function buildAchGrid() {
 const DAILIES = [
   { id: "d_catch50", icon: "🍙", text: "오늘 간식 50개 받기",        key: "catches",      target: 50,   reward: 80 },
   { id: "d_coin30",  icon: "🪙", text: "오늘 코인 150개 모으기",     key: "coinsEarned",  target: 150,  reward: 80 },
-  { id: "d_combo20", icon: "🔥", text: "오늘 콤보 20 도달",          key: "combo",        target: 20,   reward: 100 },
+  { id: "d_combo20", icon: "🔥", text: "오늘 콤보 40 도달",          key: "combo",        target: 40,   reward: 100 },
   { id: "d_flyer2",  icon: "🍭", text: "오늘 하늘 간식 2개 잡기",    key: "flyers",       target: 2,    reward: 100 },
   { id: "d_fever10", icon: "🌈", text: "오늘 피버하는 동안 간식 10개 받기", key: "feverCatches", target: 10, reward: 100 },
   { id: "d_games3",  icon: "🎮", text: "오늘 게임 3판 플레이",       key: "games",        target: 3,    reward: 60 },
-  { id: "d_score2k", icon: "💯", text: "오늘 한 판 2,000점",         key: "score",        target: 2000, reward: 120 },
+  { id: "d_score2k", icon: "💯", text: "오늘 한 판 5,000점",         key: "score",        target: 5000, reward: 120 },
 ];
 function todayStr() { const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
 function pickDaily() {
@@ -1211,15 +1233,19 @@ function spawnItem() {
 }
 function spawnFlyer() {
   const fromLeft = Math.random() < .5;
+  const high = G.flyHint && Math.random() < .35;   // 첫 하늘 간식은 늘 낮게, 그 뒤로는 가끔 2단 점프로만 닿는 높이에 케이크가 지나간다
   if (!G.flyHint) {
     G.flyHint = true;
-    popup(LOGIC_W / 2, LOGIC_H / 2 - 100, "🍭 온다! 위를 두 번 톡톡! 2단 점프로 잡아봐!", "#f7a93d");
+    popup(LOGIC_W / 2, LOGIC_H / 2 - 100, "🍭 온다! 위를 톡! 점프해서 잡아봐!", "#f7a93d");
+  } else if (high && !G.highHint) {
+    G.highHint = true;
+    popup(LOGIC_W / 2, LOGIC_H / 2 - 100, "🍰 높이 떴다! 2단 점프!", "#f7a93d");
   }
   G.items.push({
-    emoji: "🍭", flying: true,
+    emoji: high ? "🍰" : "🍭", flying: true, high,
     x: fromLeft ? -36 : LOGIC_W + 36,
-    y: LOGIC_H - 160,
-    vx: (fromLeft ? 1 : -1) * (150 + Math.random() * 70 + G.level * 5),
+    y: high ? HIGH_FLY_Y : LOGIC_H - 160,
+    vx: (fromLeft ? 1 : -1) * (high ? 120 + Math.random() * 40 : 150 + Math.random() * 70 + G.level * 5),
     speed: 0, rot: 0, rotV: 1.5, wobble: 0,
   });
 }
@@ -1284,7 +1310,7 @@ function loseHeart(kind) {
 
 /* ================= 업데이트 ================= */
 function startFever() {
-  G.fever = 10 + (perkOf(save.selected) === "feverx" ? 3 : 0); G.nextFever = G.time + 50;
+  G.fever = 10 + (perkOf(save.selected) === "feverx" ? 3 : 0); G.feverGauge = 0;
   sfx.fever(); buzz(40);
   say(LINES.fever[0], 2);
   popup(LOGIC_W / 2, LOGIC_H / 2 - 80, "🌈 FEVER TIME! 🌈", "#f77696");
@@ -1314,7 +1340,7 @@ function update(dt) {
   }
 
   // 피버 · 희귀 간식 웨이브: 보스와 싸우는 동안에는 간식이 떨어지지 않으므로 남은 시간과 다음 시작 시각을 그만큼 미룬다
-  if (G.boss) { G.nextFever += dt; G.rareWaveNext += dt; }
+  if (G.boss) { G.rareWaveNext += dt; }
   else if (G.fever > 0) {
     G.fever -= dt;
     G.confT -= dt;
@@ -1323,7 +1349,7 @@ function update(dt) {
       G.parts.push({ x: Math.random() * LOGIC_W, y: -10, vx: (Math.random() - .5) * 60, vy: 120 + Math.random() * 120, t: 0, life: 2.2, color: ["#ffb7c5", "#ffe08a", "#a8e6cf", "#a0d8ff", "#d7c4ff"][(Math.random() * 5) | 0], r: 3 + Math.random() * 3 });
     }
     if (G.fever <= 0) { popup(LOGIC_W / 2, LOGIC_H / 2 - 80, "피버 종료～", "#b98a9a"); syncHud(); }
-  } else if (G.time >= G.nextFever) startFever();
+  } else if (G.feverGauge >= FEVER_NEED) startFever();   // 게이지는 주문 재료를 차례대로 받을 때 찬다
 
   if (G.boss) { /* 위에서 미뤘다 */ }
   else if (G.rareWave > 0) G.rareWave = Math.max(0, G.rareWave - dt);
@@ -1451,14 +1477,14 @@ function update(dt) {
       if (it.bomb) { loseHeart("bomb"); continue; }
       if (it.flying) {
         const mult = scoreMult();
-        const gain = Math.round(40 * mult);
-        G.score += gain; earnCoins(3);
+        const gain = Math.round((it.high ? 120 : 40) * mult);
+        G.score += gain; const flyCoins = earnCoins(it.high ? 8 : 3);
         save.stats.flyers++;
         todayAdd("flyers", 1);
         todayMax("score", G.score);
         persist();
         player.mood = "happy"; player.moodT = .5;
-        popup(it.x, py - 70, "🍭 하늘 간식! +" + gain, "#f7a93d");
+        popup(it.x, py - 70, (it.high ? "🍰 2단 점프! +" : "🍭 하늘 간식! +") + gain + " · +" + flyCoins + "🪙", "#f7a93d");
         burst(it.x, it.y, "#ffe08a", 16);
         sfx.special(); buzz(40);
         say(LINES.flyer[(Math.random() * LINES.flyer.length) | 0]);
@@ -1482,6 +1508,7 @@ function update(dt) {
       const needed = G.recipe[G.recipeIndex];
       if (it.emoji === needed) {
         G.recipeIndex++;
+        if (G.fever <= 0) G.feverGauge = Math.min(FEVER_NEED, G.feverGauge + 1);
         popup(it.x, py - 88, `주문 재료 ${G.recipeIndex}/3 ✓`, "#7eaa82");
         if (G.recipeIndex >= G.recipe.length) {
           G.recipeIndex = 0; G.orders++; G.recipe = newRecipe();
@@ -1499,8 +1526,8 @@ function update(dt) {
         // 주문 재료인데 차례가 아닐 때만 알려 준다. 틀려도 콤보는 유지된다 — 콤보는 하트를 잃을 때만 끊긴다 (loseHeart)
         popup(it.x, py - 75, `주문은 ${needed} 차례야!`, "#bd8c80");
       }
-      const perfect = !it.flying && Math.abs(dx) < 15 && Math.abs(dy) < 18;
-      const baseGain = (it.rare ? 50 : (SPECIAL[it.emoji] || 10)) + (perfect ? 15 : 0);
+      const perfect = !it.flying && G.fx.magnet <= 0 && Math.abs(dx) < PERFECT_DX;   // 닿는 순간의 세로 거리는 늘 판정 반경 근처라 가로만 본다. 자석이 끌어온 것은 치지 않는다
+      const baseGain = (it.rare ? 50 : (SPECIAL[it.emoji] || 10)) + (perfect ? PERFECT_BONUS : 0);
       const gain = Math.round(baseGain * scoreMult());
       G.score += gain; G.combo++;
       G.bestCombo = Math.max(G.bestCombo, G.combo);
