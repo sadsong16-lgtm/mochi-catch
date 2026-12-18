@@ -296,7 +296,7 @@
       모바일: 드래그로 이동 · 오른쪽 점프 버튼을 두 번 누르면 2단 점프 (위쪽 탭도 가능)<br>
       주문 재료를 차례로 모아 주문 <span class="orders-per-boss">7</span>개 완성 · 점프 공격으로 보스 격파 · 보상 선택<br>
       보스 순서: <span class="boss-order"></span><br>
-      버전 v5.7 (12-18)
+      버전 v5.8 (12-18)
     </div>
 
     <div class="sec-title">🏆 업적 <span id="achCount"></span></div>
@@ -328,6 +328,7 @@
 
   <div class="screen center hidden" id="rewardScreen">
     <div class="title" style="font-size:32px">보스 격파! 🎉</div>
+    <div class="subtitle" id="rewardGain" style="font-weight:900;color:#d9a13b"></div>
     <div class="subtitle">다음 구간에 가져갈 보상을 하나 골라요</div>
     <button class="btn reward-choice" data-reward="shield">🫧 방패 1회</button>
     <button class="btn reward-choice" data-reward="heart">💖 하트 +1</button>
@@ -340,10 +341,11 @@
       <div>🕹 화면을 드래그하면 이동해요</div>
       <div>⬆ 화면 위쪽을 두 번 터치하면 2단 점프해요</div>
       <div>✌ 두 손가락 동시 사용 — 한 손은 이동, 다른 손은 점프!</div>
-      <div>🍙 → 🍓 → 🍡 순서대로 모아 주문을 완성해요</div>
+      <div>🧾 주문 간식을 순서대로 모아요 (주문마다 바뀌어요)</div>
       <div>🔥 하트를 잃지 않고 계속 받으면 콤보! 10콤보마다 점수가 한 배씩 늘어요 (최대 5배)</div>
       <div>📦 주문 <span class="orders-per-boss">7</span>개마다 보스가 등장해요 (<span class="boss-order"></span>)</div>
-      <div>🎁 보스를 이기면 방패·하트·자석 중 하나를 골라요</div>
+      <div>⚠️ 보스는 맞으면 돌을 던져요. 빨간 표시를 보고 피해요</div>
+      <div>🎁 보스를 이기면 점수·코인을 받고 방패·하트·자석 중 하나를 골라요</div>
       <div>💣 폭탄은 피하고 코인과 파워업도 챙겨요</div>
       <div>❤️ 간식을 놓치거나 폭탄을 맞으면 하트가 하나 줄어요</div>
       <div>🪙 코인으로 새 캐릭터를 해금하거나, 게임 오버 때 한 번 이어서 할 수 있어요</div>
@@ -395,11 +397,13 @@ fitCanvas();
 /* ================= 데이터 ================= */
 const FOODS = ["🍙", "🍓", "🍡", "🍪", "🍞", "🍎", "🥐", "🍩", "🍮"];
 const BOSS_SEQUENCE = [
-  { name: "먹보 악어", emoji: "🐊", hitsNeeded: 3, speed: 1.35, sweep: .31, height: 160, color: "#70a879" },
-  { name: "쿵쿵 고릴라", emoji: "🦍", hitsNeeded: 4, speed: 2.0, sweep: .34, height: 160, color: "#9a7894" },
-  { name: "그믐달 대장", emoji: "🌑", hitsNeeded: 5, speed: 2.7, sweep: .38, height: 175, color: "#6d5c91", glow: "#8d76d6" },
+  { name: "먹보 악어", emoji: "🐊", hitsNeeded: 3, volley: 1, speed: 1.35, sweep: .31, height: 160, color: "#70a879" },
+  { name: "쿵쿵 고릴라", emoji: "🦍", hitsNeeded: 4, volley: 2, speed: 2.0, sweep: .34, height: 160, color: "#9a7894" },
+  { name: "그믐달 대장", emoji: "🌑", hitsNeeded: 5, volley: 3, speed: 2.7, sweep: .38, height: 175, color: "#6d5c91", glow: "#8d76d6" },
 ];
 document.querySelectorAll(".boss-order").forEach(el => { el.textContent = BOSS_SEQUENCE.map(b => b.name).join(" → "); });   // 안내 문구의 보스 이름을 위 목록과 맞춘다
+const BOSS_MAX_LAP = 3;       // 보스 3종을 한 바퀴 돌 때마다 강해지는데, 그 횟수의 상한
+const FIRST_RECIPE = ["🍙", "🍓", "🍡"];   // 판의 첫 주문은 늘 같고, 그 뒤로는 주문마다 재료가 바뀐다
 const ORDERS_PER_BOSS = 7;   // 주문을 이만큼 완성할 때마다 보스가 등장한다
 document.querySelectorAll(".orders-per-boss").forEach(el => { el.textContent = ORDERS_PER_BOSS; });   // 안내 문구의 숫자를 상수와 맞춘다
 const SPECIAL = { "🍰": 30, "🍮": 25 };
@@ -745,7 +749,7 @@ function startGame() {
   G.score = 0; G.maxHearts = d.hearts + (perkOf(save.selected) === "heart" ? 1 : 0); G.hearts = G.maxHearts;
   G.combo = 0; G.bestCombo = 0; G.level = 1; G.time = 0; G.spawnT = .6; G.flyT = 9; G.rareWave = 0; G.rareWaveNext = 38;
   G.items = []; G.popups = []; G.parts = [];
-  G.recipeIndex = 0; G.orders = 0; G.bossCount = 0; G.boss = null;
+  G.recipe = FIRST_RECIPE.slice(); G.recipeIndex = 0; G.orders = 0; G.bossCount = 0; G.boss = null;
   G.fx = { magnet: 0, slow: 0, star: 0, shield: false };
   G.fever = 0; G.nextFever = 30; G.shake = 0; G.flash = 0; G.hurtT = 0; G.runCoins = 0; G.flyHint = false; G.paused = false; G.reward = false;
   G.continued = false; G.coinCarry = 0;
@@ -839,7 +843,7 @@ document.querySelectorAll(".reward-choice").forEach(button => button.addEventLis
   if (reward === "shield") G.fx.shield = true;
   if (reward === "heart") { G.maxHearts = Math.min(6, G.maxHearts + 1); G.hearts = Math.min(G.maxHearts, G.hearts + 1); }
   if (reward === "magnet") G.fx.magnet = Math.max(G.fx.magnet, 20);
-  rewardScreen.classList.add("hidden"); G.reward = false; G.paused = false; G.spawnT = 1; G.flyT = 7;
+  rewardScreen.classList.add("hidden"); G.reward = false; G.paused = false; G.spawnT = 1; G.flyT = 7; announceRecipe();
   if (AC) { try { AC.resume(); } catch (_) {} }   // 보상 화면에서 탭을 다녀왔으면 오디오가 멈춰 있다
   syncHud(); say("보상 장착! 다음 주문으로!", 1.7); last = performance.now();
 }));
@@ -891,7 +895,7 @@ function syncHud() {
   coinEl.textContent = "🪙 " + save.coins;
   heartsEl.textContent = "❤️".repeat(Math.max(0, G.hearts)) + "🤍".repeat(Math.max(0, G.maxHearts - G.hearts));
   const orderEl = $("orderEl");
-  orderEl.textContent = G.boss ? `${G.boss.name} ${G.boss.hits}/${G.boss.hitsNeeded} · 점프 공격!` : `주문 🍙 → 🍓 → 🍡 · ${G.recipeIndex}/3  |  완성 ${G.orders % ORDERS_PER_BOSS}/${ORDERS_PER_BOSS}`;
+  orderEl.textContent = G.boss ? `${G.boss.label} ${G.boss.hits}/${G.boss.hitsNeeded} · 점프 공격!` : `주문 ${G.recipe.join(" → ")} · ${G.recipeIndex}/3  |  완성 ${G.orders % ORDERS_PER_BOSS}/${ORDERS_PER_BOSS}`;
   orderEl.style.borderColor = G.boss ? G.boss.color : "#f6d5df";
   let s = "";
   if (G.fever > 0)     s += "<span>🌈 " + Math.ceil(G.fever) + "s</span>";
@@ -1145,6 +1149,27 @@ function pickPower() {
   }
   return pool[(Math.random() * pool.length) | 0];
 }
+function newRecipe() {   // 서로 다른 간식 3개
+  const pool = FOODS.slice(), recipe = [];
+  for (let i = 0; i < 3; i++) recipe.push(pool.splice((Math.random() * pool.length) | 0, 1)[0]);
+  return recipe;
+}
+function announceRecipe() { popup(LOGIC_W / 2, LOGIC_H / 2 - 76, "새 주문: " + G.recipe.join(" → "), "#7eaa82"); }
+/* n번째(1부터) 보스를 만든다. 3종을 한 바퀴 돌 때마다 체력 +1, 속도 +12%, 예고 시간이 짧아진다 */
+function makeBoss(n) {
+  const spec = BOSS_SEQUENCE[(n - 1) % BOSS_SEQUENCE.length];
+  const lap = Math.min(BOSS_MAX_LAP, Math.floor((n - 1) / BOSS_SEQUENCE.length));
+  return {
+    ...spec, lap,
+    label: spec.name + (lap ? " Lv." + (lap + 1) : ""),
+    hitsNeeded: spec.hitsNeeded + lap,
+    speed: spec.speed * (1 + .12 * lap),
+    warnTime: Math.max(.6, .95 - .1 * lap),
+    x: LOGIC_W / 2, y: LOGIC_H - spec.height, t: 0, hits: 0, hitT: 0, rise: 0,
+    shotsLeft: spec.volley, shotT: 1.4, idleT: 0, warns: [],
+  };
+}
+function bossReward(n) { return { score: 200 * Math.min(n, 10), coins: Math.min(24, 6 + 3 * (n - 1)) }; }
 /* 지금 떨어뜨릴 주문 재료를 고른다: 이미 떨어지고 있는 간식을 도착 순서대로 받았다고 치고, 그다음 차례인 재료.
    "지금 필요한 재료"만 계속 만들면 같은 재료가 겹쳐 떨어져서, 하나를 받는 순간 나머지가 전부 차례가 아닌 간식이 된다. */
 function nextOrderFood() {
@@ -1288,8 +1313,9 @@ function update(dt) {
     syncHud();
   }
 
-  // 피버
-  if (G.fever > 0) {
+  // 피버 · 희귀 간식 웨이브: 보스와 싸우는 동안에는 간식이 떨어지지 않으므로 남은 시간과 다음 시작 시각을 그만큼 미룬다
+  if (G.boss) { G.nextFever += dt; G.rareWaveNext += dt; }
+  else if (G.fever > 0) {
     G.fever -= dt;
     G.confT -= dt;
     if (G.confT <= 0) {
@@ -1299,7 +1325,8 @@ function update(dt) {
     if (G.fever <= 0) { popup(LOGIC_W / 2, LOGIC_H / 2 - 80, "피버 종료～", "#b98a9a"); syncHud(); }
   } else if (G.time >= G.nextFever) startFever();
 
-  if (G.rareWave > 0) G.rareWave = Math.max(0, G.rareWave - dt);
+  if (G.boss) { /* 위에서 미뤘다 */ }
+  else if (G.rareWave > 0) G.rareWave = Math.max(0, G.rareWave - dt);
   else if (G.time >= G.rareWaveNext) {
     G.rareWave = 6;
     G.rareWaveNext = G.time + 48;
@@ -1348,14 +1375,40 @@ function update(dt) {
   if (G.boss) {
     const b = G.boss;
     b.t += dt;
-    b.x = LOGIC_W / 2 + Math.sin(b.t * b.speed) * (LOGIC_W * b.sweep);
-    b.y = LOGIC_H - b.height + Math.sin(b.t * 2.5) * 12;
     b.hitT = Math.max(0, b.hitT - dt);
+    b.rise += ((b.hitT > .35 ? 1 : 0) - b.rise) * Math.min(1, dt * 8);   // 맞으면 잠깐 위로 물러났다가 내려온다
+    b.x = LOGIC_W / 2 + Math.sin(b.t * b.speed) * (LOGIC_W * b.sweep);
+    b.y = LOGIC_H - b.height + Math.sin(b.t * 2.5) * 12 - b.rise * 90;
+    // 돌 던지기: 등장 직후와 맞은 직후, 그리고 한동안 맞지 않으면. 떨어질 자리를 먼저 예고하고 그 뒤에 떨어뜨린다
+    if (b.shotsLeft > 0) {
+      b.shotT -= dt;
+      if (b.shotT <= 0) {
+        b.shotsLeft--; b.shotT = .5; b.idleT = 0;
+        b.warns.push({ x: Math.max(30, Math.min(LOGIC_W - 30, player.x)), t: b.warnTime, total: b.warnTime });
+        sfx.jump();
+      }
+    } else {
+      b.idleT += dt;
+      if (b.idleT > 3.5) { b.shotsLeft = b.volley; b.shotT = 0; }
+    }
+    for (let i = b.warns.length - 1; i >= 0; i--) {
+      const w = b.warns[i];
+      w.t -= dt;
+      if (w.t <= 0) {
+        b.warns.splice(i, 1);
+        G.items.push({ emoji: "🪨", bomb: true, shot: true, x: w.x, y: -30, speed: 640, rot: 0, rotV: 3, wobble: 0 });
+      }
+    }
     if (b.hitT <= 0 && player.y < -28 && Math.abs(player.x - b.x) < 66 && Math.abs((LOGIC_H - 90 + player.y) - b.y) < 78) {
-      b.hits++; b.hitT = .75; player.vy = -390; player.jumps = Math.min(player.jumps, 1);
+      b.hits++; b.hitT = 1.3; player.vy = -390; player.jumps = Math.min(player.jumps, 1);
+      b.shotsLeft = b.volley; b.shotT = .35; b.idleT = 0;   // 맞으면 반격한다
       burst(b.x, b.y, "#ffd27a", 18); sfx.special(); buzz(35);
       popup(b.x, b.y - 48, `쾅! ${b.hits}/${b.hitsNeeded}`, b.color);
       if (b.hits >= b.hitsNeeded) {
+        const prize = bossReward(G.bossCount);
+        G.score += prize.score; const bossCoins = earnCoins(prize.coins);
+        todayMax("score", G.score); persist();
+        $("rewardGain").textContent = b.label + " 격파 · +" + prize.score + "점 · +" + bossCoins + "🪙";
         G.boss = null; G.recipeIndex = 0; G.items.length = 0;
         G.paused = true; G.reward = true; rewardScreen.classList.remove("hidden");
         say("보스를 이겼어! 보상을 골라봐!", 2); syncHud(); return;
@@ -1379,7 +1432,7 @@ function update(dt) {
       const slowMul = G.fx.slow > 0 ? .5 : 1;
       it.y += it.speed * slowMul * dt;
       it.wobble += dt * 5;
-      it.x += Math.sin(it.wobble) * 22 * dt;
+      if (!it.shot) it.x += Math.sin(it.wobble) * 22 * dt;   // 보스가 던진 돌은 예고한 자리로 곧게 떨어진다
       it.rot += it.rotV * dt;
       // 자석
       if (G.fx.magnet > 0 && !it.bomb) {
@@ -1431,16 +1484,15 @@ function update(dt) {
         G.recipeIndex++;
         popup(it.x, py - 88, `주문 재료 ${G.recipeIndex}/3 ✓`, "#7eaa82");
         if (G.recipeIndex >= G.recipe.length) {
-          G.recipeIndex = 0; G.orders++;
+          G.recipeIndex = 0; G.orders++; G.recipe = newRecipe();
           G.score += 100; const orderCoins = earnCoins(2); persist(); sfx.coin();
           popup(LOGIC_W / 2, LOGIC_H / 2 - 110, `주문 완성! +100점 · +${orderCoins}🪙 (${G.orders % ORDERS_PER_BOSS || ORDERS_PER_BOSS}/${ORDERS_PER_BOSS})`, "#d9a13b");
           if (G.orders % ORDERS_PER_BOSS === 0) {
-            const spec = BOSS_SEQUENCE[G.bossCount % BOSS_SEQUENCE.length];
             G.bossCount++;
-            G.boss = { ...spec, x: LOGIC_W / 2, y: LOGIC_H - spec.height, t: 0, hits: 0, hitT: 0 };
+            G.boss = makeBoss(G.bossCount);
             bossSpawned = true; G.spawnT = 1.5; G.flyT = 99;
-            popup(LOGIC_W / 2, 250, `${spec.name} 등장! 점프 공격!`, spec.color); sfx.level();
-          }
+            popup(LOGIC_W / 2, 250, `${G.boss.label} 등장! 점프 공격!`, G.boss.color); sfx.level();
+          } else announceRecipe();
         }
         syncHud();
       } else if (G.recipe.includes(it.emoji)) {
@@ -1714,11 +1766,20 @@ function draw() {
 
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   if (G.boss) {
+    for (const w of G.boss.warns) {   // 돌이 떨어질 자리 예고: 떨어질 때가 가까울수록 진해진다
+      const k = 1 - w.t / w.total;
+      ctx.save();
+      ctx.fillStyle = "rgba(240,90,90," + (.12 + .22 * k) + ")";
+      ctx.fillRect(w.x - 40, 0, 80, LOGIC_H - 44);
+      ctx.font = "30px serif"; ctx.globalAlpha = .6 + .4 * Math.abs(Math.sin(G.t * 14));
+      ctx.fillText("⚠️", w.x, LOGIC_H - 330);
+      ctx.restore();
+    }
     ctx.save();
     if (G.boss.glow) { ctx.shadowColor = G.boss.glow; ctx.shadowBlur = 24; }
     ctx.font = "68px serif"; ctx.fillText(G.boss.emoji, G.boss.x, G.boss.y);
     ctx.font = "900 15px sans-serif"; ctx.lineWidth = 4; ctx.strokeStyle = "#fff";
-    const label = G.boss.name + " · 점프 공격 " + (G.boss.hitsNeeded - G.boss.hits) + "회 남음";
+    const label = G.boss.label + " · 점프 공격 " + (G.boss.hitsNeeded - G.boss.hits) + "회 남음";
     ctx.strokeText(label, G.boss.x, G.boss.y - 54);
     ctx.fillStyle = "#f08aa4"; ctx.fillText(label, G.boss.x, G.boss.y - 54); ctx.restore();
   }
