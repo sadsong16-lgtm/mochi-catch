@@ -86,9 +86,8 @@
     box-shadow:0 2px 6px rgba(0,0,0,.12);
   }
   #mute { top:88px; right:12px; }
-  #homeBtn { top:88px; right:56px; }
-  #pauseBtn { top:88px; right:100px; }
-  #bgmBtn { top:88px; right:144px; }
+  #pauseBtn { top:88px; right:56px; }
+  #bgmBtn { top:88px; right:100px; }
   .order-chip { position:absolute; left:12px; bottom:16px; max-width:calc(100% - 24px); pointer-events:none; white-space:nowrap; background:rgba(255,255,255,.9); border:2px solid #f6d5df; border-radius:999px; padding:5px 11px; color:#8d655d; font-size:12px; font-weight:900; box-shadow:0 3px 10px rgba(90,60,50,.1); }
   .iconbtn.off { opacity:.45; filter:grayscale(1); }
 
@@ -202,10 +201,11 @@
 
   /* ---------- 업적 (Achievements) ---------- */
   #achGrid { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; width:min(370px,96%); }
-  .ach { background:#fff; border-radius:12px; padding:7px 2px 5px; display:flex; flex-direction:column; align-items:center; gap:2px; box-shadow:0 2px 6px rgba(0,0,0,.07); }
+  .ach { border:none; font-family:inherit; cursor:pointer; background:#fff; border-radius:12px; padding:7px 2px 5px; display:flex; flex-direction:column; align-items:center; gap:2px; box-shadow:0 2px 6px rgba(0,0,0,.07); }
   .ach .ai { font-size:20px; }
   .ach .an { font-size:9.5px; font-weight:800; color:#a08578; line-height:1.2; }
   .ach.locked { filter:grayscale(1); opacity:.4; }
+  .ach:active { transform:scale(.94); }
   .ach .ap { font-size:8.5px; font-weight:800; color:#c9a9a0; }
 
   /* ---------- 데일리 챌린지 ---------- */
@@ -257,8 +257,7 @@
       <div class="order-chip" id="orderEl">주문 🍙 → 🍓 → 🍡 · 0/3</div>
       <button class="iconbtn" id="bgmBtn" title="BGM 켜기/끄기">🎵</button>
       <button class="iconbtn" id="pauseBtn" title="일시정지">⏸</button>
-      <button class="iconbtn" id="mute">🔊</button>
-      <button class="iconbtn" id="homeBtn" title="메뉴로">🏠</button>
+      <button class="iconbtn" id="mute" title="효과음 켜기/끄기">🔊</button>
     </div>
   </div>
 
@@ -296,10 +295,11 @@
       모바일: 드래그로 이동 · 오른쪽 점프 버튼을 두 번 누르면 2단 점프 (위쪽 탭도 가능)<br>
       주문 재료를 차례로 모아 주문 <span class="orders-per-boss">7</span>개 완성 · 점프 공격으로 보스 격파 · 보상 선택<br>
       보스 순서: <span class="boss-order"></span><br>
-      버전 v5.9 (12-18)
+      버전 v6.0 (12-19)
     </div>
 
     <div class="sec-title">🏆 업적 <span id="achCount"></span></div>
+    <div class="hint">누르면 달성 조건이 보여요</div>
     <div id="achGrid"></div>
     <button class="btn small ghost" id="resetBtn">🗑️ 기록 초기화</button>
   </div>
@@ -322,7 +322,7 @@
     <div class="title" style="font-size:32px">⏸ 일시정지</div>
     <div class="subtitle">잠깐 쉬는 중…</div>
     <button class="btn" id="resumeBtn">계속 하기 ▶</button>
-    <button class="btn small ghost" id="pauseMenuBtn">메뉴로</button>
+    <button class="btn small ghost" id="pauseMenuBtn">🏠 그만하고 메뉴로</button>
     <div class="hint">P 키 또는 Esc 로도 일시정지/해제할 수 있어</div>
   </div>
 
@@ -851,10 +851,13 @@ $("continueBtn").addEventListener("click", continueRun);
 $("startBtn").addEventListener("click", startGame);
 $("retryBtn").addEventListener("click", startGame);
 $("menuBtn").addEventListener("click", toMenu);
-$("homeBtn").addEventListener("click", toMenu);
 $("pauseBtn").addEventListener("click", () => setPaused(!G.paused));
 $("resumeBtn").addEventListener("click", () => setPaused(false));
-$("pauseMenuBtn").addEventListener("click", () => { G.paused = false; pauseScreen.classList.add("hidden"); toMenu(); });
+$("pauseMenuBtn").addEventListener("click", () => {
+  // 메뉴로 나가면 이번 판 점수는 최고 기록에 남지 않으므로, 점수가 있으면 한 번 묻는다
+  if (G.score > 0 && !confirm("이번 판을 그만두고 메뉴로 갈까요?\n지금 점수 " + G.score.toLocaleString("ko-KR") + "점은 기록되지 않아요.")) return;
+  G.paused = false; pauseScreen.classList.add("hidden"); toMenu();
+});
 document.querySelectorAll(".reward-choice").forEach(button => button.addEventListener("click", () => {
   const reward = button.dataset.reward;
   if (reward === "shield") G.fx.shield = true;
@@ -1085,10 +1088,15 @@ function buildAchGrid() {
   grid.innerHTML = "";
   for (const a of ACHS) {
     const got = save.ach.includes(a.id);
-    const d = document.createElement("div");
+    const d = document.createElement("button");   // 모바일에서는 마우스를 올릴 수 없으니, 누르면 설명이 뜬다
+    d.type = "button";
     d.className = "ach" + (got ? "" : " locked");
-    d.title = a.name + ": " + a.desc + (got ? " ✅" : a.prog ? " (진행: " + a.prog(save) + ")" : " (미달성)");
-    d.innerHTML = '<div class="ai">' + a.icon + '</div><div class="an">' + a.name + '</div>';
+    const info = a.icon + " " + a.name + " — " + a.desc + (got ? " ✅" : a.prog ? " (" + a.prog(save) + ")" : " (아직)");
+    d.title = info; d.setAttribute("aria-label", info);
+    for (const [cls, text] of [["ai", a.icon], ["an", a.name]]) {
+      const el = document.createElement("div"); el.className = cls; el.textContent = text; d.appendChild(el);
+    }
+    d.addEventListener("click", () => toast(info));
     if (!got && a.prog) {
       const pr = document.createElement("div");
       pr.className = "ap";
@@ -1775,9 +1783,10 @@ function draw() {
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.font = "800 12px 'Apple SD Gothic Neo', sans-serif";
     ctx.fillStyle = "rgba(90,74,66,.62)";
-    ctx.fillText("위쪽을 톡톡 · 점프", LOGIC_W / 2, zoneTop + 18);
+    const hintX = 82;   // 오른쪽에는 아이콘 버튼이 있어서, 안내 문구와 점프 횟수 점은 왼쪽에 둔다
+    ctx.fillText("위쪽을 톡톡 · 점프", hintX, zoneTop + 24);
     for (let i = 0; i < 2; i++) {
-      ctx.beginPath(); ctx.arc(LOGIC_W / 2 - 10 + i * 20, zoneTop + 38, 4.5, 0, Math.PI * 2);
+      ctx.beginPath(); ctx.arc(hintX - 10 + i * 20, zoneTop + 46, 4.5, 0, Math.PI * 2);
       ctx.fillStyle = i < player.jumps ? "#f08aa4" : "rgba(255,255,255,.9)"; ctx.fill();
       ctx.strokeStyle = "rgba(240,138,164,.8)"; ctx.stroke();
     }
