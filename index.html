@@ -32,7 +32,7 @@
 
   /* ---------- 스테이지 & 상태바 ---------- */
   #stage { position:relative; }
-  #hud { position:absolute; inset:0; pointer-events:none; display:none; }
+  #hud { position:absolute; inset:0; pointer-events:none; display:none; isolation:isolate; }   /* isolate: 점프 버튼(z-index)이 게임 오버·일시정지 화면 위로 올라오지 않게 */
   #jumpBtn {
     position:absolute; top:134px; right:16px; width:82px; height:82px;
     display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
@@ -125,7 +125,7 @@
     background:linear-gradient(to top, rgba(255,248,240,.97) 65%, rgba(255,248,240,0));
   }
   /* 메뉴의 아래 여백은 마지막 요소의 margin으로 옮긴다 — 붙어 있는 시작 버튼 밑으로 내용이 비치지 않게 */
-  #menuScreen { padding-bottom:0; }
+  #menuScreen { padding-bottom:0; isolation:isolate; }   /* isolate: 시작 버튼(z-index)이 메뉴 위에 뜨는 놀이 방법 화면을 뚫고 올라오지 않게 */
   #menuScreen > :last-child { margin-bottom:26px; }
   .best { font-size:13px; color:#b98a9a; font-weight:700; }
   .hint { font-size:11.5px; color:#c9a9a0; line-height:1.7; }
@@ -138,14 +138,6 @@
     max-width:100%; padding:6px 4px;
   }
   .chip:active { transform:scale(.94); }
-  @media (max-width:380px) {
-    #charRow { gap:8px; }
-    .chip { width:72px; padding:6px 3px 5px; }
-    .chip canvas { width:48px; height:48px; }
-    .chip .cn { font-size:11.5px; }
-    .chip .cp { font-size:9px; }
-    .chip .cc { font-size:9.5px; }
-  }
   .chip {
     flex:0 0 auto; width:86px; padding:8px 4px 6px; border-radius:16px; cursor:pointer;
     background:#fff; border:3px solid transparent; box-shadow:0 3px 10px rgba(0,0,0,.08);
@@ -157,6 +149,37 @@
   .chip .cn { font-size:12.5px; font-weight:800; }
   .chip .cp { font-size:10px; color:#b98a9a; line-height:1.3; }
   .chip .cc { font-size:10.5px; font-weight:800; color:#d9a13b; }
+  /* 좁은 화면: 한 줄에 4개가 들어가게 줄인다. 위의 기본 규칙보다 뒤에 있어야 적용된다 */
+  @media (max-width:380px) {
+    #charRow { gap:8px; }
+    .chip { width:72px; padding:6px 3px 5px; }
+    .chip canvas { width:48px; height:48px; }
+    .chip .cn { font-size:11.5px; }
+    .chip .cp { font-size:9px; }
+    .chip .cc { font-size:9.5px; }
+  }
+
+  /* ---------- 나만의 캐릭터 꾸미기 ---------- */
+  #customPanel {
+    background:#fff; border-radius:16px; padding:12px; width:min(340px,92%);
+    box-shadow:0 3px 10px rgba(0,0,0,.08); display:flex; flex-direction:column; gap:10px; align-items:center;
+  }
+  #customPanel.hidden { display:none; }
+  #swatches { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
+  .sw { width:30px; height:30px; border-radius:50%; cursor:pointer; border:3px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.2); }
+  .sw.sel { border-color:#f08aa4; transform:scale(1.15); }
+  #nameInput {
+    font-family:inherit; font-size:16px; padding:8px 12px; border-radius:10px;  /* 16px 이상이어야 iOS 자동줌 없음 */
+    border:2px solid #f3d9e0; outline:none; text-align:center; width:140px; min-width:0;
+  }
+  #nameInput:focus { border-color:#f77696; }
+  .cp-row { display:flex; gap:8px; align-items:center; justify-content:center; width:100%; }
+
+  /* ---------- 이어하기 ---------- */
+  .btn.gold { background:linear-gradient(180deg,#ffd77a,#f2b33d); box-shadow:0 6px 0 #c98a1e,0 10px 20px rgba(242,179,61,.35); font-size:17px; padding:11px 30px; }
+  .btn.gold:active { box-shadow:0 2px 0 #c98a1e; }
+  .btn.gold:disabled { background:linear-gradient(180deg,#e3dcd6,#cfc6bf); box-shadow:0 5px 0 #b3a9a1; cursor:default; transform:none; }
+  .continue-note { font-size:12px; color:#b98a9a; font-weight:700; margin-top:-4px; }
 
   /* ---------- 난이도 ---------- */
   #diffRow { display:flex; gap:8px; }
@@ -251,6 +274,15 @@
     <div class="sec-title">💕 내 캐릭터 고르기</div>
     <div id="charRow"></div>
 
+    <div id="customPanel" class="hidden">
+      <div class="sec-title">🎨 색 고르기</div>
+      <div id="swatches"></div>
+      <div class="cp-row">
+        <input id="nameInput" maxlength="6" placeholder="이름 (6글자 이내)">
+        <button class="btn small" id="cpSave">완료! ✨</button>
+      </div>
+    </div>
+
     <div class="sec-title">🎮 난이도</div>
     <div id="diffRow"></div>
 
@@ -263,8 +295,8 @@
       ← → 또는 A D : 이동 · ↑ / W / Space : 점프 (두 번 누르면 2단 점프)<br>
       모바일: 드래그로 이동 · 오른쪽 점프 버튼을 두 번 누르면 2단 점프 (위쪽 탭도 가능)<br>
       주문 재료를 차례로 모아 주문 <span class="orders-per-boss">7</span>개 완성 · 점프 공격으로 보스 격파 · 보상 선택<br>
-      보스 순서: 아노코 → 고릴라 → 검은 별<br>
-      버전 v5.6 (12-18)
+      보스 순서: <span class="boss-order"></span><br>
+      버전 v5.7 (12-18)
     </div>
 
     <div class="sec-title">🏆 업적 <span id="achCount"></span></div>
@@ -280,6 +312,8 @@
       <div id="statCoins">이번 코인: +0 🪙</div>
       <div id="bestOver"></div>
     </div>
+    <button class="btn gold" id="continueBtn">💖 이어하기</button>
+    <div class="continue-note" id="continueNote"></div>
     <button class="btn" id="retryBtn">다시 하기!</button>
     <button class="btn small ghost" id="menuBtn">메뉴로</button>
   </div>
@@ -308,11 +342,11 @@
       <div>✌ 두 손가락 동시 사용 — 한 손은 이동, 다른 손은 점프!</div>
       <div>🍙 → 🍓 → 🍡 순서대로 모아 주문을 완성해요</div>
       <div>🔥 하트를 잃지 않고 계속 받으면 콤보! 10콤보마다 점수가 한 배씩 늘어요 (최대 5배)</div>
-      <div>📦 주문 <span class="orders-per-boss">7</span>개마다 아노코 → 고릴라 → 검은 별 순서로 보스가 등장해요</div>
+      <div>📦 주문 <span class="orders-per-boss">7</span>개마다 보스가 등장해요 (<span class="boss-order"></span>)</div>
       <div>🎁 보스를 이기면 방패·하트·자석 중 하나를 골라요</div>
       <div>💣 폭탄은 피하고 코인과 파워업도 챙겨요</div>
       <div>❤️ 간식을 놓치거나 폭탄을 맞으면 하트가 하나 줄어요</div>
-      <div>🪙 코인을 모으면 새 캐릭터가 해금돼요</div>
+      <div>🪙 코인으로 새 캐릭터를 해금하거나, 게임 오버 때 한 번 이어서 할 수 있어요</div>
       <div>🌈 피버 타임엔 점수 2배에 폭탄이 안 봐요!</div>
     </div>
     <button class="btn" id="tutOk">알겠어요! 갈까요!</button>
@@ -361,10 +395,11 @@ fitCanvas();
 /* ================= 데이터 ================= */
 const FOODS = ["🍙", "🍓", "🍡", "🍪", "🍞", "🍎", "🥐", "🍩", "🍮"];
 const BOSS_SEQUENCE = [
-  { name: "아노코", emoji: "🐊", hitsNeeded: 3, speed: 1.35, sweep: .31, height: 160, color: "#70a879" },
-  { name: "고릴라 몬스터", emoji: "🦍", hitsNeeded: 4, speed: 2.0, sweep: .34, height: 160, color: "#9a7894" },
-  { name: "검은 별", emoji: "🌑", hitsNeeded: 5, speed: 2.7, sweep: .38, height: 175, color: "#6d5c91" },
+  { name: "먹보 악어", emoji: "🐊", hitsNeeded: 3, speed: 1.35, sweep: .31, height: 160, color: "#70a879" },
+  { name: "쿵쿵 고릴라", emoji: "🦍", hitsNeeded: 4, speed: 2.0, sweep: .34, height: 160, color: "#9a7894" },
+  { name: "그믐달 대장", emoji: "🌑", hitsNeeded: 5, speed: 2.7, sweep: .38, height: 175, color: "#6d5c91", glow: "#8d76d6" },
 ];
+document.querySelectorAll(".boss-order").forEach(el => { el.textContent = BOSS_SEQUENCE.map(b => b.name).join(" → "); });   // 안내 문구의 보스 이름을 위 목록과 맞춘다
 const ORDERS_PER_BOSS = 7;   // 주문을 이만큼 완성할 때마다 보스가 등장한다
 document.querySelectorAll(".orders-per-boss").forEach(el => { el.textContent = ORDERS_PER_BOSS; });   // 안내 문구의 숫자를 상수와 맞춘다
 const SPECIAL = { "🍰": 30, "🍮": 25 };
@@ -383,12 +418,23 @@ const POWERUPS = [
   { id: "heart",  emoji: "💖", dur: 0, name: "하트 +1" },
 ];
 
-// 우사기 = 메인 캐릭터: 기존 기본 캐릭터 id "mochi"를 재사용해 세이브 호환
+/* 캐릭터는 모두 이 게임의 오리지널이다. id는 예전 세이브와 맞도록 유지한다.
+   가격은 한 판에 버는 코인(보통 150~350개)에 맞췄다: 첫 캐릭터는 한두 판, 마지막 캐릭터는 여러 판을 모아야 한다. */
 const CHARS = [
-  { id: "mochi",    name: "우사기",   color: "#fff1c8", cost: 0,  perk: "lucky", kind: "usagi",     desc: "코인 획득 +40%" },
-  { id: "chiikawa", name: "치이카와", color: "#ffffff", cost: 30, perk: null,    kind: "chiikawa", desc: "균형 잡힌 기본 캐릭터" },
-  { id: "matcha",   name: "하치와레", color: "#f2f8ff", cost: 60, perk: "speed", kind: "hachiware", desc: "이동 속도 +15%" },
+  { id: "mochi",  name: "모찌",   color: "#ffffff", cost: 0,    perk: null,     deco: null,     desc: "균형 잡힌 기본 캐릭터" },
+  { id: "matcha", name: "말차",   color: "#e3f2dc", cost: 150,  perk: "speed",  deco: "leaf",   desc: "이동 속도 +20%" },
+  { id: "ichigo", name: "이치고", color: "#ffe4ec", cost: 300,  perk: "heart",  deco: "berry",  desc: "하트 +1" },
+  { id: "soda",   name: "소다",   color: "#e0f2ff", cost: 500,  perk: "power",  deco: "bubble", desc: "파워업 지속 +50%" },
+  { id: "kifu",   name: "키후",   color: "#fff3d6", cost: 800,  perk: "lucky",  deco: "star",   desc: "코인 획득 +40%" },
+  { id: "mocha",  name: "모카",   color: "#e8d5c4", cost: 1200, perk: "feverx", deco: "cream",  desc: "피버 시간 +3초" },
+  { id: "custom", name: "나",     color: "#fff3d6", cost: 0,    perk: null,     deco: null, custom: true, desc: "색과 이름 직접 만들기" },
 ];
+const SWATCH_COLORS = ["#ffffff", "#ffe4ec", "#e3f2dc", "#e0f2ff", "#fff3d6", "#f0e4ff", "#ffe8d6", "#e2f6ee"];   // "나" 캐릭터가 고를 수 있는 색
+const CUSTOM_DEFAULT = { color: "#fff3d6", name: "모찌나" };
+const RETIRED_CHARS = new Map([["chiikawa", 30]]);   // 없어진 캐릭터 id → 해금할 때 냈던 코인 (세이브를 읽을 때 돌려준다)
+
+/* 이어하기: 게임 오버 때 코인을 내고 그 판을 한 번 더 이어 간다. 캐릭터를 다 모은 뒤에도 코인을 쓸 곳이 된다. */
+const CONTINUE_COST = 100, CONTINUE_HEARTS = 2;
 
 const ACHS = [
   { id: "first",    icon: "🍙", name: "처음 받아봄",   desc: "간식을 처음 받다",        check: s => s.stats.catches >= 1 },
@@ -404,7 +450,8 @@ const ACHS = [
   { id: "score3k",  icon: "💯", name: "3000점 달성",   desc: "한 판 3,000점 이상",     check: (s, g) => g.score >= 3000 },
   { id: "score10k", icon: "🏅", name: "10000점 달성",  desc: "한 판 10,000점 이상",    check: (s, g) => g.score >= 10000 },
   { id: "games10",  icon: "🎮", name: "단골손님",      desc: "게임 10판 플레이",         prog: s => Math.min(s.stats.games, 10) + " / 10", check: s => s.stats.games >= 10 },
-  { id: "allchars", icon: "💕", name: "전체 해금",     desc: "모든 캐릭터 해금",         prog: s => CHARS.filter(c => s.unlocked.includes(c.id)).length + " / " + CHARS.length, check: s => CHARS.every(c => s.unlocked.includes(c.id)) },
+  { id: "allchars", icon: "💕", name: "전체 해금",     desc: "모든 캐릭터 해금",         prog: s => CHARS.filter(c => !c.custom && s.unlocked.includes(c.id)).length + " / " + CHARS.filter(c => !c.custom).length, check: s => CHARS.every(c => c.custom || s.unlocked.includes(c.id)) },
+  { id: "custom",   icon: "🎨", name: "패션 모찌",     desc: "나만의 캐릭터 만들기",     check: s => s.customUsed === true },
 ];
 
 const LINES = {
@@ -431,10 +478,24 @@ try {
 save.coins = save.coins ?? 0;
 save.unlocked = save.unlocked ?? ["mochi"];
 save.selected = save.selected ?? "mochi";
-// 예전 저장 데이터에서 해금된 우사기/치이카와 캐릭터도 그대로 사용
+if (!Array.isArray(save.unlocked)) save.unlocked = ["mochi"];
 if (!save.unlocked.includes("mochi")) save.unlocked.push("mochi");
-// 선택된 캐릭터가 지금은 없거나(예전 "custom" 등) 해금되지 않았을 때만 기본 캐릭터로 되돌린다
-if (!CHARS.some(c => c.id === save.selected) || !save.unlocked.includes(save.selected)) save.selected = "mochi";
+// 없어진 캐릭터의 해금 기록은 지우고, 그때 낸 코인을 돌려준다. 해금 기록이 지워지므로 한 번만 실행된다
+let retiredRefund = 0;
+save.unlocked = save.unlocked.filter(id => {
+  if (!RETIRED_CHARS.has(id)) return true;
+  retiredRefund += RETIRED_CHARS.get(id);
+  return false;
+});
+save.coins += retiredRefund;
+// "나" 캐릭터의 색과 이름: 저장된 값이 고를 수 있는 색·글자 수를 벗어나면 기본값으로 되돌린다
+save.custom = {
+  color: SWATCH_COLORS.includes(save.custom?.color) ? save.custom.color : CUSTOM_DEFAULT.color,
+  name: (typeof save.custom?.name === "string" && save.custom.name.trim().slice(0, 6)) || CUSTOM_DEFAULT.name,
+};
+save.customUsed = save.customUsed === true;
+// 선택된 캐릭터가 지금은 없거나 해금되지 않았을 때만 기본 캐릭터로 되돌린다 ("나"는 처음부터 쓸 수 있다)
+if (!CHARS.some(c => c.id === save.selected && (c.custom || save.unlocked.includes(c.id)))) save.selected = "mochi";
 save.diff = save.diff ?? "normal";
 save.relax = save.relax ?? false;
 save.tutSeen = save.tutSeen ?? false;
@@ -448,10 +509,13 @@ function persist() {
   catch (_) { /* 저장 불가 환경(프라이빗 모드 등): 세이브 없이 게임은 계속 */ }
 }
 
+if (retiredRefund) persist();
+
 const charDef = id => CHARS.find(c => c.id === id) || CHARS[0];
 const perkOf = id => charDef(id).perk;
 function activeChar() {
-  return charDef(save.selected);
+  const c = charDef(save.selected);
+  return c.custom ? { ...c, color: save.custom.color, name: save.custom.name } : c;
 }
 function shadeColor(hex, p) {
   hex = hex.replace("#", "");
@@ -470,7 +534,8 @@ const hud = $("hud"), scoreEl = $("scoreEl"), lvEl = $("lvEl"), coinEl = $("coin
       menuScreen = $("menuScreen"), overScreen = $("overScreen"), pauseScreen = $("pauseScreen"), rewardScreen = $("rewardScreen"),
       finalScore = $("finalScore"), statCombo = $("statCombo"), statCoins = $("statCoins"),
       bestMenu = $("bestMenu"), bestOver = $("bestOver"), menuCoins = $("menuCoins"),
-      charRow = $("charRow"), diffRow = $("diffRow"), toastEl = $("toast");
+      charRow = $("charRow"), customPanel = $("customPanel"), swatches = $("swatches"), nameInput = $("nameInput"),
+      diffRow = $("diffRow"), toastEl = $("toast");
 const jumpBtn = $("jumpBtn");
 function refreshJumpButton() {
   if (!jumpBtn) return;
@@ -600,6 +665,8 @@ const G = {
   fever: 0, nextFever: 30, confT: 0,
   shake: 0, flash: 0, hurtT: 0, runCoins: 0, flyHint: false, paused: false,
   reward: false,   // 보스 격파 후 보상을 고르는 중 (이때는 paused도 true)
+  continued: false,   // 이번 판에서 이어하기를 이미 썼는지
+  coinCarry: 0,       // 행운 특성 보너스 중 아직 1코인이 안 된 나머지 (10분의 1코인 단위)
   bubble: { text: "", t: 0 }, idleT: 0, runCatches: 0,
 };
 const player = { x: LOGIC_W / 2, tx: LOGIC_W / 2, y: 0, vy: 0, jumps: 0, mood: "idle", moodT: 0, bounce: 0 };
@@ -681,6 +748,7 @@ function startGame() {
   G.recipeIndex = 0; G.orders = 0; G.bossCount = 0; G.boss = null;
   G.fx = { magnet: 0, slow: 0, star: 0, shield: false };
   G.fever = 0; G.nextFever = 30; G.shake = 0; G.flash = 0; G.hurtT = 0; G.runCoins = 0; G.flyHint = false; G.paused = false; G.reward = false;
+  G.continued = false; G.coinCarry = 0;
   G.bubble = { text: "", t: 0 }; G.idleT = 0; G.runCatches = 0;
   save.stats.games++; todayAdd("games", 1); persist();
   player.x = player.tx = LOGIC_W / 2; player.y = 0; player.vy = 0; player.jumps = 0; player.mood = "idle";
@@ -725,10 +793,40 @@ function gameOver() {
   statCombo.textContent = "최고 콤보: " + G.bestCombo + "연속";
   statCoins.textContent = "이번에 번 코인: +" + G.runCoins + " 🪙";
   bestOver.textContent = "최고 기록: " + save.best + "점" + (isRecord && G.score > 0 ? " 🎉 신기록!" : "");
+  refreshContinue();
   startLockUntil = performance.now() + 900;   // 점프하려던 Space가 곧바로 재시작으로 이어지지 않게 잠깐 막는다
   clearTimeout(overTimer);
   overTimer = setTimeout(() => { if (G.screen === "over") overScreen.classList.remove("hidden"); }, 450);   // 그 사이 화면이 바뀌었으면 띄우지 않는다
 }
+/* 게임 오버 화면의 이어하기 버튼: 판마다 한 번, 코인이 모자라면 얼마나 모자란지 알려 준다 */
+function refreshContinue() {
+  const btn = $("continueBtn"), note = $("continueNote");
+  btn.hidden = note.hidden = G.continued;
+  if (G.continued) return;
+  const short = CONTINUE_COST - save.coins;
+  btn.disabled = short > 0;
+  btn.textContent = "💖 이어하기 · 🪙 " + CONTINUE_COST;
+  note.textContent = short > 0
+    ? "코인이 " + short + "개 부족해요 (지금 " + save.coins + "개)"
+    : "하트 " + CONTINUE_HEARTS + "개로 이어서 해요 · 판마다 1번";
+}
+/* 이어하기: 코인을 내고 방금 끝난 판을 점수 그대로 이어 간다 */
+function continueRun() {
+  if (G.screen !== "over" || G.continued || save.coins < CONTINUE_COST) return;
+  save.coins -= CONTINUE_COST; G.continued = true; persist();
+  clearTimeout(overTimer);
+  overScreen.classList.add("hidden");
+  G.screen = "play"; G.paused = false;
+  G.hearts = Math.min(G.maxHearts, CONTINUE_HEARTS);
+  G.items.length = 0; G.spawnT = 1.2;        // 화면을 비우고 잠깐 숨을 돌린다
+  G.hurtT = 2; G.flash = 0; G.shake = 0;     // 이어서 시작한 직후 2초는 하트가 줄지 않는다
+  player.tx = player.x; player.mood = "happy"; player.moodT = .8;
+  syncHud(); sfx.special();
+  popup(LOGIC_W / 2, LOGIC_H / 2 - 80, "💖 이어하기! 하트 " + G.hearts + "개", "#f08aa4");
+  say("다시 힘내자! 💪", 1.8);
+  last = performance.now();
+}
+$("continueBtn").addEventListener("click", continueRun);
 $("startBtn").addEventListener("click", startGame);
 $("retryBtn").addEventListener("click", startGame);
 $("menuBtn").addEventListener("click", toMenu);
@@ -807,22 +905,23 @@ function syncHud() {
 }
 
 /* ================= 메뉴: 캐릭터 & 난이도 ================= */
-function drawCharPreview(cvs, color, mood = "idle", kind = "chiikawa", useSprite = true) {
+function drawCharPreview(cvs, ch, mood = "idle") {
   const c = cvs.getContext("2d");
   c.setTransform(2, 0, 0, 2, 0, 0);
   c.clearRect(0, 0, 60, 60);
-  drawMochi(c, 30, 34, { color, mood, kind, scale: 0.56, useSprite });
+  drawMochi(c, 30, 37, { color: ch.color, deco: ch.deco, mood, scale: 0.56 });
 }
 
 function buildCharRow() {
   charRow.innerHTML = "";
-  for (const c of CHARS) {
-    const unlocked = save.unlocked.includes(c.id);
+  for (const def of CHARS) {
+    const c = def.custom ? { ...def, color: save.custom.color, name: save.custom.name } : def;
+    const unlocked = c.custom || save.unlocked.includes(c.id);
     const chip = document.createElement("div");
     chip.className = "chip" + (save.selected === c.id ? " sel" : "") + (unlocked ? "" : " locked");
     const cvs = document.createElement("canvas");
     cvs.width = 120; cvs.height = 120;
-    drawCharPreview(cvs, c.color, save.selected === c.id ? "happy" : "idle", c.kind);
+    drawCharPreview(cvs, c, save.selected === c.id ? "happy" : "idle");
     chip.appendChild(cvs);
     const nm = document.createElement("div");
     nm.className = "cn";
@@ -833,7 +932,7 @@ function buildCharRow() {
     chip.appendChild(pd);
     if (!unlocked) {
       const cc = document.createElement("div");
-      cc.className = "cc"; cc.textContent = "🔒 " + c.cost + "코인";
+      cc.className = "cc"; cc.textContent = "🔒 " + c.cost.toLocaleString("ko-KR") + "코인";
       chip.appendChild(cc);
     }
     chip.addEventListener("click", () => {
@@ -841,21 +940,51 @@ function buildCharRow() {
         save.selected = c.id; persist();
         buildCharRow();
         beep(800, .06, "sine", .1);
-      } else if (save.coins >= c.cost) {
+      } else if (save.coins < c.cost) {
+        toast("코인이 " + (c.cost - save.coins).toLocaleString("ko-KR") + "개 부족해요! 🪙");
+      } else if (confirm(c.name + "를 🪙 " + c.cost.toLocaleString("ko-KR") + "코인에 해금할까요?\n(" + c.desc + ")")) {
+        // 잘못 눌러 코인이 한꺼번에 나가지 않도록 한 번 묻는다
         save.coins -= c.cost;
-        save.unlocked.push(c.id); persist();
+        save.unlocked.push(c.id);
         save.selected = c.id; persist();
         toast(c.name + " 해금! 🎉");
         sfx.special();
-        buildCharRow(); refreshMenu();
+        refreshMenu();
         setTimeout(checkAch, 1200);
-      } else {
-        toast("코인이 " + (c.cost - save.coins) + "개 부족해요! 🪙");
       }
     });
     charRow.appendChild(chip);
   }
+  // "나"를 골랐을 때만 꾸미기 패널을 보여 준다
+  const custom = charDef(save.selected).custom === true;
+  const wasHidden = customPanel.classList.contains("hidden");
+  customPanel.classList.toggle("hidden", !custom);
+  if (custom && wasHidden) nameInput.value = save.custom.name;   // 이름을 고치는 도중에는 입력칸을 덮어쓰지 않는다
+  markSwatch();
 }
+
+/* "나" 캐릭터 꾸미기: 색은 정해 둔 색상표에서만, 이름은 6글자까지 */
+function buildSwatches() {
+  swatches.innerHTML = "";
+  for (const col of SWATCH_COLORS) {
+    const sw = document.createElement("div");
+    sw.className = "sw"; sw.style.background = col;
+    sw.addEventListener("click", () => { save.custom.color = col; persist(); buildCharRow(); });
+    swatches.appendChild(sw);
+  }
+}
+function markSwatch() {
+  [...swatches.children].forEach((sw, i) => sw.classList.toggle("sel", SWATCH_COLORS[i] === save.custom.color));
+}
+$("cpSave").addEventListener("click", () => {
+  save.custom.name = [...nameInput.value.trim()].slice(0, 6).join("") || CUSTOM_DEFAULT.name;
+  save.customUsed = true;
+  nameInput.value = save.custom.name;
+  persist(); buildCharRow();
+  toast(save.custom.name + " 저장 완료! ✨");
+  beep(900, .08, "sine", .12);
+  setTimeout(checkAch, 1200);   // 저장 토스트를 보여 준 뒤에 업적 토스트
+});
 
 function buildDiffRow() {
   diffRow.innerHTML = "";
@@ -885,6 +1014,19 @@ function burst(x, y, color, n = 10) {
 }
 /* 대사 말풍선 */
 function say(text, dur = 1.7) { G.bubble.text = text; G.bubble.t = dur; G.idleT = 0; }
+/* 플레이 중에 얻는 코인은 모두 여기를 거친다 — 행운 특성(+40%)과 누적·데일리 집계가 어디서도 빠지지 않게.
+   실제로 들어온 코인 수를 돌려준다. 저장(persist)은 부른 쪽에서 한다. */
+function earnCoins(n) {
+  if (perkOf(save.selected) === "lucky") {
+    G.coinCarry += n * 4;                       // +40%를 10분의 1코인 단위로 모았다가
+    const extra = Math.floor(G.coinCarry / 10);  // 1코인이 되면 준다 → 적은 코인에도 길게 보면 정확히 +40%
+    G.coinCarry -= extra * 10;
+    n += extra;
+  }
+  G.runCoins += n; save.coins += n; save.stats.coinsEarned += n;
+  todayAdd("coinsEarned", n);
+  return n;
+}
 
 /* ================= 업적 (Achievements) ================= */
 const achQueue = [];
@@ -933,14 +1075,15 @@ function buildAchGrid() {
 }
 
 /* ================= 데일리 챌린지 ================= */
+/* 보상은 캐릭터 가격(150~1,200코인)에 견줘 의미가 있도록 한 판 수입의 절반 안팎으로 둔다 */
 const DAILIES = [
-  { id: "d_catch50", icon: "🍙", text: "오늘 간식 50개 받기",        key: "catches",      target: 50,   reward: 20 },
-  { id: "d_coin30",  icon: "🪙", text: "오늘 코인 30개 모으기",      key: "coinsEarned",  target: 30,   reward: 20 },
-  { id: "d_combo20", icon: "🔥", text: "오늘 콤보 20 도달",          key: "combo",        target: 20,   reward: 25 },
-  { id: "d_flyer2",  icon: "🍭", text: "오늘 하늘 간식 2개 잡기",    key: "flyers",       target: 2,    reward: 25 },
-  { id: "d_fever10", icon: "🌈", text: "오늘 피버하는 동안 간식 10개 받기", key: "feverCatches", target: 10, reward: 25 },
-  { id: "d_games3",  icon: "🎮", text: "오늘 게임 3판 플레이",       key: "games",        target: 3,    reward: 15 },
-  { id: "d_score2k", icon: "💯", text: "오늘 한 판 2,000점",         key: "score",        target: 2000, reward: 30 },
+  { id: "d_catch50", icon: "🍙", text: "오늘 간식 50개 받기",        key: "catches",      target: 50,   reward: 80 },
+  { id: "d_coin30",  icon: "🪙", text: "오늘 코인 150개 모으기",     key: "coinsEarned",  target: 150,  reward: 80 },
+  { id: "d_combo20", icon: "🔥", text: "오늘 콤보 20 도달",          key: "combo",        target: 20,   reward: 100 },
+  { id: "d_flyer2",  icon: "🍭", text: "오늘 하늘 간식 2개 잡기",    key: "flyers",       target: 2,    reward: 100 },
+  { id: "d_fever10", icon: "🌈", text: "오늘 피버하는 동안 간식 10개 받기", key: "feverCatches", target: 10, reward: 100 },
+  { id: "d_games3",  icon: "🎮", text: "오늘 게임 3판 플레이",       key: "games",        target: 3,    reward: 60 },
+  { id: "d_score2k", icon: "💯", text: "오늘 한 판 2,000점",         key: "score",        target: 2000, reward: 120 },
 ];
 function todayStr() { const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
 function pickDaily() {
@@ -986,7 +1129,7 @@ function refreshDailyUI() {
   const done = save.today.done;
   box.innerHTML = '<div class="daily' + (done ? " done" : "") + '">' +
     '<span class="di">' + d.icon + '</span>' +
-    '<span class="dt">' + d.text + " (+" + d.reward + "🪙)</span>" +
+    '<span class="dt">' + d.text + ' <span style="white-space:nowrap">(+' + d.reward + "🪙)</span></span>" +
     '<span class="dp">' + (done ? "달성! ✅" : val + " / " + d.target) + "</span></div>";
 }
 
@@ -1062,8 +1205,8 @@ function applyPower(p) {
   save.stats.powers++;
   if (p.id === "shield") {
     if (G.fx.shield) {                       // 이미 방패면 코인으로 변환
-      G.runCoins += 5; save.coins += 5; persist();
-      popup(player.x, LOGIC_H - 160, "🫧 이미 방패! +5 코인", "#d9a13b");
+      const got = earnCoins(5); persist();
+      popup(player.x, LOGIC_H - 160, "🫧 이미 방패! +" + got + " 코인", "#d9a13b");
       sfx.coin();
       say("이미 방패란 말이야!", 1.4);
     } else {
@@ -1184,11 +1327,12 @@ function update(dt) {
   for (const k of ["magnet", "slow", "star"]) if (G.fx[k] > 0) G.fx[k] = Math.max(0, G.fx[k] - dt);
 
   // 플레이어 이동 & 점프
-  const kbSpeed = 420 * (perkOf(save.selected) === "speed" ? 1.15 : 1);
+  const speedMul = perkOf(save.selected) === "speed" ? 1.2 : 1;   // 키보드 이동에도, 드래그한 곳으로 따라가는 속도에도 똑같이 적용한다
+  const kbSpeed = 420 * speedMul;
   if (keys.ArrowLeft || keys.KeyA) player.tx -= kbSpeed * dt;
   if (keys.ArrowRight || keys.KeyD) player.tx += kbSpeed * dt;
   player.tx = Math.max(36, Math.min(LOGIC_W - 36, player.tx));
-  player.x += (player.tx - player.x) * Math.min(1, dt * (player.y < 0 ? 22 : 14));   // 점프 중엔 가로 조준을 더 민감하게
+  player.x += (player.tx - player.x) * Math.min(1, dt * (player.y < 0 ? 22 : 14) * speedMul);   // 점프 중엔 가로 조준을 더 민감하게
   player.bounce += dt * 8;
   if (player.y < 0 || player.vy !== 0) {
     player.vy += 1450 * dt;   // 중력을 살짝 낮춰 점프감 개선 (더 길게 떠 있음)
@@ -1255,9 +1399,8 @@ function update(dt) {
       if (it.flying) {
         const mult = scoreMult();
         const gain = Math.round(40 * mult);
-        const fCoin = perkOf(save.selected) === "lucky" ? 4 : 3;
-        G.score += gain; G.runCoins += fCoin; save.coins += fCoin;
-        save.stats.flyers++; save.stats.coinsEarned += fCoin;
+        G.score += gain; earnCoins(3);
+        save.stats.flyers++;
         todayAdd("flyers", 1);
         todayMax("score", G.score);
         persist();
@@ -1269,10 +1412,7 @@ function update(dt) {
         syncHud(); continue;
       }
       if (it.coin) {
-        const coinGain = perkOf(save.selected) === "lucky" ? 7 : 5;
-        G.runCoins += coinGain; save.coins += coinGain;
-        save.stats.coinsEarned += coinGain;
-        todayAdd("coinsEarned", coinGain);
+        const coinGain = earnCoins(5);
         persist();
         player.mood = "happy"; player.moodT = .4;
         popup(it.x, py - 55, "+" + coinGain + " 🪙", "#d9a13b");
@@ -1292,8 +1432,8 @@ function update(dt) {
         popup(it.x, py - 88, `주문 재료 ${G.recipeIndex}/3 ✓`, "#7eaa82");
         if (G.recipeIndex >= G.recipe.length) {
           G.recipeIndex = 0; G.orders++;
-          G.score += 100; G.runCoins += 2; save.coins += 2; persist(); sfx.coin();
-          popup(LOGIC_W / 2, LOGIC_H / 2 - 110, `주문 완성! +100점 · +2🪙 (${G.orders % ORDERS_PER_BOSS || ORDERS_PER_BOSS}/${ORDERS_PER_BOSS})`, "#d9a13b");
+          G.score += 100; const orderCoins = earnCoins(2); persist(); sfx.coin();
+          popup(LOGIC_W / 2, LOGIC_H / 2 - 110, `주문 완성! +100점 · +${orderCoins}🪙 (${G.orders % ORDERS_PER_BOSS || ORDERS_PER_BOSS}/${ORDERS_PER_BOSS})`, "#d9a13b");
           if (G.orders % ORDERS_PER_BOSS === 0) {
             const spec = BOSS_SEQUENCE[G.bossCount % BOSS_SEQUENCE.length];
             G.bossCount++;
@@ -1313,10 +1453,7 @@ function update(dt) {
       G.score += gain; G.combo++;
       G.bestCombo = Math.max(G.bestCombo, G.combo);
       save.stats.catches++;
-      if (it.rare) {
-        G.runCoins += 2; save.coins += 2; save.stats.coinsEarned += 2;
-        todayAdd("coinsEarned", 2);
-      }
+      const rareCoins = it.rare ? earnCoins(2) : 0;
       if (G.fever > 0) save.stats.feverCatches++;
       todayAdd("catches", 1);
       if (G.fever > 0) todayAdd("feverCatches", 1);
@@ -1331,7 +1468,7 @@ function update(dt) {
         sfx.special();
       }
       player.mood = "happy"; player.moodT = .45;
-      popup(it.x, py - 50, (it.rare ? "🌟 희귀! " : perfect ? "✨ 퍼펙트! " : "") + "+" + gain + (it.rare ? " · +2🪙" : ""), it.rare || perfect || SPECIAL[it.emoji] ? "#d9a13b" : "#f08aa4");
+      popup(it.x, py - 50, (it.rare ? "🌟 희귀! " : perfect ? "✨ 퍼펙트! " : "") + "+" + gain + (it.rare ? " · +" + rareCoins + "🪙" : ""), it.rare || perfect || SPECIAL[it.emoji] ? "#d9a13b" : "#f08aa4");
       burst(it.x, py - 30, it.rare || perfect || SPECIAL[it.emoji] ? "#ffd27a" : "#ffc2d1", it.rare || perfect || SPECIAL[it.emoji] ? 16 : 8);
       if (it.rare || perfect || SPECIAL[it.emoji]) sfx.special(); else sfx.catch();
       buzz(SPECIAL[it.emoji] ? 25 : 12);
@@ -1339,9 +1476,7 @@ function update(dt) {
       else if (Math.random() < .3) say(LINES.food[(Math.random() * LINES.food.length) | 0], 1.4);
       if (COMBO_LINES[G.combo]) say(COMBO_LINES[G.combo], 1.8);   // 콤보 마일스톤이 우선
       if (G.combo % 10 === 0) {
-        const comboCoins = Math.min(3, Math.floor(G.combo / 10)) * 2;   // 10·20·30콤보에 2·4·6코인, 그 뒤로는 계속 6코인
-        G.runCoins += comboCoins; save.coins += comboCoins; save.stats.coinsEarned += comboCoins;
-        todayAdd("coinsEarned", comboCoins);
+        const comboCoins = earnCoins(Math.min(3, Math.floor(G.combo / 10)) * 2);   // 10·20·30콤보에 2·4·6코인, 그 뒤로는 계속 6코인
         popup(player.x, py - 92, "🔥 " + G.combo + "콤보 보너스 +" + comboCoins + "🪙", "#d9a13b");
         sfx.coin();
         persist();
@@ -1451,34 +1586,42 @@ function rrect(g, x, y, w, h, r) {
 }
 
 /* ----- 모찌 캐릭터 ----- */
-const HACHA_BLUE = "#8fc3e8";   // 하치와레의 파랑
-const characterSprites = new Image();
-characterSprites.addEventListener("load", () => buildCharRow());
-characterSprites.src = "./assets/character-sprites.png";
-
-function drawSpriteHurt(g, color) {
-  const ink = "#4a3028";
-  // 덮어쓸 얼굴 부분만 캐릭터 바탕색으로 정리해 원본 스프라이트의 형태는 유지
-  g.fillStyle = color;
-  for (const s of [-1, 1]) {
-    g.beginPath(); g.ellipse(s * 10, -14, 6, 6, 0, 0, Math.PI * 2); g.fill();
-  }
-  g.beginPath(); g.ellipse(0, -4, 7, 6, 0, 0, Math.PI * 2); g.fill();
-
-  g.strokeStyle = ink; g.lineWidth = 2.8; g.lineCap = "round"; g.lineJoin = "round";
-  for (const s of [-1, 1]) {
-    // 꽉 감은 눈과 찡그린 눈썹
-    g.beginPath(); g.moveTo(s * 15, -25); g.lineTo(s * 7, -22); g.stroke();
-    g.beginPath(); g.moveTo(s * 15, -14);
-    g.quadraticCurveTo(s * 11, -19, s * 8, -14);
-    g.quadraticCurveTo(s * 5, -9, s * 2, -14); g.stroke();
-  }
-  g.beginPath(); g.moveTo(-4, -4); g.quadraticCurveTo(0, 2, 4, -4); g.stroke();
-
-  // 땀방울
-  g.fillStyle = "#91cce8"; g.strokeStyle = "#fff"; g.lineWidth = 1.2;
-  for (const s of [-1, 1]) {
-    g.beginPath(); g.ellipse(s * 25, -23, 3.3, 5, s * .3, 0, Math.PI * 2); g.fill(); g.stroke();
+/* 머리 위 장식: 캐릭터마다 하나씩. 좌표는 캐릭터 중심 기준이고 머리 꼭대기가 y = -30 이다 */
+function drawDeco(g, deco) {
+  if (deco === "leaf") {            // 말차: 새싹 잎 두 장
+    g.fillStyle = "#8fc77a"; g.strokeStyle = "#6aa45a"; g.lineWidth = 1.5;
+    for (const s of [-1, 1]) {
+      g.save(); g.translate(0, -28); g.rotate(s * .75);
+      g.beginPath(); g.ellipse(0, -8, 4.5, 8.5, 0, 0, 7); g.fill(); g.stroke();
+      g.restore();
+    }
+  } else if (deco === "berry") {    // 이치고: 딸기 꼭지
+    g.strokeStyle = "#5f9f52"; g.lineWidth = 2.2; g.lineCap = "round";
+    g.beginPath(); g.moveTo(0, -30); g.lineTo(2, -40); g.stroke();
+    g.fillStyle = "#7fbf6a"; g.lineWidth = 1.2;
+    for (const a of [-1.75, -.9, .9, 1.75]) {
+      g.save(); g.translate(0, -29); g.rotate(a);
+      g.beginPath(); g.ellipse(0, -7, 3.6, 7.5, 0, 0, 7); g.fill(); g.stroke();
+      g.restore();
+    }
+  } else if (deco === "bubble") {   // 소다: 탄산 방울
+    g.fillStyle = "rgba(255,255,255,.8)"; g.strokeStyle = "#8fc3ea"; g.lineWidth = 1.5;
+    for (const [bx, by, r] of [[15, -37, 5.2], [26, -43, 3.3], [8, -44, 2.5]]) {
+      g.beginPath(); g.arc(bx, by, r, 0, 7); g.fill(); g.stroke();
+    }
+  } else if (deco === "star") {     // 키후: 행운의 별
+    g.fillStyle = "#ffd257"; g.strokeStyle = "#e0a52e"; g.lineWidth = 1.5; g.lineJoin = "round";
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 ? 4.2 : 9, a = -Math.PI / 2 + i * Math.PI / 5;
+      g.lineTo(Math.cos(a) * r, -37 + Math.sin(a) * r);
+    }
+    g.closePath(); g.fill(); g.stroke();
+  } else if (deco === "cream") {    // 모카: 휘핑크림
+    g.fillStyle = "#fffaf2"; g.strokeStyle = "rgba(150,130,120,.45)"; g.lineWidth = 1.5;
+    for (const [cx, cy, r] of [[-7, -30, 7], [7, -30, 7], [0, -36, 6.5], [0, -42, 4.2]]) {
+      g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); g.stroke();
+    }
   }
 }
 
@@ -1486,66 +1629,32 @@ function drawMochi(g, x, y, o = {}) {
   const color = o.color || "#ffffff";
   const shade = o.shade || shadeColor(color, -.06);
   const mood = o.mood || "idle";
-  const kind = o.kind || "chiikawa";
-  const t = o.t || 0, bob = o.bob || 0, tilt = o.tilt || 0, scale = o.scale || 1;
+  const bob = o.bob || 0, tilt = o.tilt || 0, scale = o.scale || 1;
   g.save();
   g.translate(x, y + bob);
   g.rotate(tilt);
   g.scale(scale, scale);
 
-  const spriteIndex = { chiikawa: 0, hachiware: 1, usagi: 2 }[kind];
-  if (o.useSprite !== false && spriteIndex !== undefined && characterSprites.complete && characterSprites.naturalWidth) {
-    const cellW = characterSprites.naturalWidth / 3;
-    g.drawImage(characterSprites, spriteIndex * cellW, 0, cellW, characterSprites.naturalHeight, -50, -55, 100, 85);
-    if (mood === "hurt") drawSpriteHurt(g, color);
-    g.restore();
-    return;
-  }
-
   g.strokeStyle = "rgba(150,130,120,.35)";
   g.lineWidth = 2;
 
-  // 캐릭터 유형별 귀
-  if (kind === "usagi") {
-    // 우사기: 길게 선 두 귀
-    g.fillStyle = color;
-    for (const s of [-1, 1]) {
-      g.beginPath(); g.ellipse(s * 11, -39, 6.5, 15, s * .18, 0, 7); g.fill(); g.stroke();
-    }
-  } else if (kind === "hachiware") {
-    // 하치와레: 뾰족한 파랑 귀
-    g.fillStyle = HACHA_BLUE;
-    for (const s of [-1, 1]) {
-      g.beginPath(); g.ellipse(s * 15, -32, 7, 11, s * .38, 0, 7); g.fill(); g.stroke();
-    }
-  } else {
-    // 치이카와: 작고 바로 선 귀
-    g.fillStyle = color;
-    for (const s of [-1, 1]) {
-      g.beginPath(); g.ellipse(s * 13, -31, 7, 10.5, s * .3, 0, 7); g.fill(); g.stroke();
-    }
-  }
+  // 귀 (머리보다 먼저 그려서 아래쪽이 머리에 가려진다)
+  g.fillStyle = color;
+  for (const s of [-1, 1]) { g.beginPath(); g.arc(s * 21, -25, 9.5, 0, 7); g.fill(); g.stroke(); }
 
-  // 머리 (귀 뒤에 그려서 귀 끝이 자연스럽게 겹침)
+  // 머리
   const grad = g.createRadialGradient(-8, -14, 6, 0, 0, 42);
   grad.addColorStop(0, shadeColor(color, .3));
   grad.addColorStop(1, shade);
   g.fillStyle = grad;
-  g.beginPath(); g.ellipse(0, 0, 33, 30, 0, 0, 7); g.fill(); g.stroke();
+  g.beginPath(); g.ellipse(0, 0, 34, 30, 0, 0, 7); g.fill(); g.stroke();
 
-  if (kind === "hachiware") {
-    // 하치와레: 정수리 파랑 (머리 모양 안으로 잘라서 그리기)
-    g.save();
-    g.beginPath(); g.ellipse(0, 0, 33, 30, 0, 0, 7); g.clip();
-    g.fillStyle = HACHA_BLUE;
-    g.beginPath(); g.ellipse(0, -30, 34, 17, 0, 0, 7); g.fill();
-    g.restore();
-  }
+  drawDeco(g, o.deco);
 
-  // 볼: 옅은 분홍 타원
-  g.fillStyle = o.cheek || "rgba(255, 150, 175, .55)";
-  g.beginPath(); g.ellipse(-19, 7, 7.5, 5, 0, 0, 7); g.fill();
-  g.beginPath(); g.ellipse(19, 7, 7.5, 5, 0, 0, 7); g.fill();
+  // 볼
+  g.fillStyle = o.cheek || "rgba(255, 150, 175, .5)";
+  g.beginPath(); g.arc(-19, 6, 6.5, 0, 7); g.fill();
+  g.beginPath(); g.arc(19, 6, 6.5, 0, 7); g.fill();
 
   g.strokeStyle = "#4a3f3a"; g.fillStyle = "#4a3f3a";
   g.lineWidth = 2.6; g.lineCap = "round";
@@ -1561,12 +1670,7 @@ function drawMochi(g, x, y, o = {}) {
     }
     g.beginPath(); g.arc(0, 7, 4, 0, 7); g.stroke();
   } else {
-    if (kind === "usagi") {
-      // 우사기: 큰 타원 눈
-      for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * 12, -5, 3.6, 5.2, 0, 0, 7); g.fill(); }
-    } else {
-      for (const s of [-1, 1]) { g.beginPath(); g.arc(s * 11.5, -5, 3.2, 0, 7); g.fill(); }
-    }
+    for (const s of [-1, 1]) { g.beginPath(); g.arc(s * 12, -5, 3.4, 0, 7); g.fill(); }
     g.beginPath();
     g.arc(-3.5, 4, 3.5, Math.PI * .1, Math.PI * .9);
     g.arc(3.5, 4, 3.5, Math.PI * .1, Math.PI * .9);
@@ -1611,9 +1715,7 @@ function draw() {
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   if (G.boss) {
     ctx.save();
-    if (G.boss.name === "검은 별") {
-      ctx.shadowColor = "#8d76d6"; ctx.shadowBlur = 24;
-    }
+    if (G.boss.glow) { ctx.shadowColor = G.boss.glow; ctx.shadowBlur = 24; }
     ctx.font = "68px serif"; ctx.fillText(G.boss.emoji, G.boss.x, G.boss.y);
     ctx.font = "900 15px sans-serif"; ctx.lineWidth = 4; ctx.strokeStyle = "#fff";
     const label = G.boss.name + " · 점프 공격 " + (G.boss.hitsNeeded - G.boss.hits) + "회 남음";
@@ -1640,7 +1742,7 @@ function draw() {
 
   drawMochi(ctx, player.x, py, {
     color: ch.color,
-    kind: ch.kind,
+    deco: ch.deco,
     mood: player.mood,
     t: G.t,
     bob: Math.sin(G.t * 6) * 3 + (moving && player.y === 0 ? Math.abs(Math.sin(player.bounce)) * -4 : 0),
@@ -1662,7 +1764,7 @@ function draw() {
     const bw = ctx.measureText(G.bubble.text).width + 20;
     const bh = 26;
     const bx = Math.max(bw / 2 + 6, Math.min(LOGIC_W - bw / 2 - 6, player.x));
-    const by = py - 76 + Math.sin(G.t * 4) * 2;
+    const by = py - 86 + Math.sin(G.t * 4) * 2;   // 머리 위 장식과 콤보 글자 위로 띄운다
     ctx.globalAlpha = Math.min(1, G.bubble.t / .3);
     rrect(ctx, bx - bw / 2, by - bh / 2, bw, bh, 12);
     ctx.fillStyle = "rgba(255,255,255,.95)";
@@ -1683,7 +1785,7 @@ function draw() {
   if (G.screen === "play" && G.combo >= 3) {
     ctx.font = "800 16px 'Apple SD Gothic Neo', sans-serif";
     ctx.fillStyle = "rgba(240,138,164,.9)";
-    ctx.fillText("콤보 " + G.combo + " 🔥", player.x, py - 44);
+    ctx.fillText("콤보 " + G.combo + " 🔥", player.x, py - 56);
   }
 
   // 파티클
@@ -1748,7 +1850,9 @@ document.addEventListener("visibilitychange", () => {
 });
 
 /* 최초 메뉴 렌더 — 모든 선언이 끝난 뒤에 호출 (TDZ 방지) */
+buildSwatches();
 refreshMenu();
+if (retiredRefund) toast("캐릭터가 새로 바뀌었어요 · 🪙 " + retiredRefund + " 환불");
 
 /* PWA: 서비스 워커 등록 (http/https 일 때만, file://에서는 조용히 무시) */
 if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {

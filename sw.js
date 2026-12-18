@@ -1,6 +1,6 @@
 /* 모찌캐치 서비스 워커 — 온라인: 항상 최신본 / 오프라인: 캐시본 플레이 */
-const CACHE = "mochi-catch-v63";
-const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./assets/character-sprites.png"];
+const CACHE = "mochi-catch-v64";
+const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(
