@@ -118,6 +118,15 @@
   .btn:active { transform:translateY(4px); box-shadow:0 2px 0 #d95c7d; }
   .btn.small { font-size:14px; padding:8px 22px; }
   .btn.ghost { background:linear-gradient(180deg,#c9b8ae,#a8968c); box-shadow:0 5px 0 #8d7c72; }
+  /* 시작 버튼: 화면이 낮아 아래로 밀려도 항상 보이게 메뉴 아래쪽에 붙인다 */
+  .startbar {
+    position:sticky; bottom:0; z-index:2; flex:0 0 auto; width:100%;
+    display:flex; justify-content:center; padding:14px 0 12px;
+    background:linear-gradient(to top, rgba(255,248,240,.97) 65%, rgba(255,248,240,0));
+  }
+  /* 메뉴의 아래 여백은 마지막 요소의 margin으로 옮긴다 — 붙어 있는 시작 버튼 밑으로 내용이 비치지 않게 */
+  #menuScreen { padding-bottom:0; }
+  #menuScreen > :last-child { margin-bottom:26px; }
   .best { font-size:13px; color:#b98a9a; font-weight:700; }
   .hint { font-size:11.5px; color:#c9a9a0; line-height:1.7; }
   .coinbar { font-size:16px; font-weight:900; color:#d9a13b; background:rgba(255,255,255,.8); padding:5px 16px; border-radius:999px; }
@@ -248,14 +257,14 @@
     <div class="sec-title">🌿 편안한 모드</div>
     <button class="diff" id="relaxBtn">꺼짐</button>
 
-    <button class="btn" id="startBtn">게임 시작</button>
+    <div class="startbar"><button class="btn" id="startBtn">게임 시작</button></div>
     <div class="best" id="bestMenu"></div>
     <div class="hint">
       ← → 또는 A D : 이동 · ↑ / W / Space : 점프 (두 번 누르면 2단 점프)<br>
       모바일: 드래그로 이동 · 오른쪽 점프 버튼을 두 번 누르면 2단 점프 (위쪽 탭도 가능)<br>
       주문 재료를 차례로 모아 주문 3개 완성 · 점프 공격으로 보스 격파 · 보상 선택<br>
       보스 순서: 아노코 → 고릴라 → 검은 별<br>
-      버전 v5.4 (12-17)
+      버전 v5.5 (12-18)
     </div>
 
     <div class="sec-title">🏆 업적 <span id="achCount"></span></div>
@@ -419,9 +428,10 @@ try {
 save.coins = save.coins ?? 0;
 save.unlocked = save.unlocked ?? ["mochi"];
 save.selected = save.selected ?? "mochi";
-if (save.selected === "custom" || save.selected === "chiikawa") save.selected = "mochi";
 // 예전 저장 데이터에서 해금된 우사기/치이카와 캐릭터도 그대로 사용
 if (!save.unlocked.includes("mochi")) save.unlocked.push("mochi");
+// 선택된 캐릭터가 지금은 없거나(예전 "custom" 등) 해금되지 않았을 때만 기본 캐릭터로 되돌린다
+if (!CHARS.some(c => c.id === save.selected) || !save.unlocked.includes(save.selected)) save.selected = "mochi";
 save.diff = save.diff ?? "normal";
 save.relax = save.relax ?? false;
 save.tutSeen = save.tutSeen ?? false;
@@ -586,20 +596,23 @@ const G = {
   fx: { magnet: 0, slow: 0, star: 0, shield: false },
   fever: 0, nextFever: 30, confT: 0,
   shake: 0, flash: 0, hurtT: 0, runCoins: 0, flyHint: false, paused: false,
+  reward: false,   // 보스 격파 후 보상을 고르는 중 (이때는 paused도 true)
   bubble: { text: "", t: 0 }, idleT: 0, runCatches: 0,
 };
 const player = { x: LOGIC_W / 2, tx: LOGIC_W / 2, y: 0, vy: 0, jumps: 0, mood: "idle", moodT: 0, bounce: 0 };
 
 /* ================= 입력 ================= */
 const keys = {};
+let startLockUntil = 0;     // 이 시각 전에는 키보드로 게임을 시작하지 않는다 (게임오버 직후)
+let overTimer = null;       // 게임오버 화면을 띄우는 타이머
 window.addEventListener("keydown", e => {
   if (["ArrowLeft", "ArrowRight", "ArrowUp", "Space", "KeyA", "KeyD", "KeyW"].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
   if (G.screen === "play") {
     if (e.code === "KeyP" || e.code === "Escape") { setPaused(!G.paused); return; }
     if (!G.paused && !e.repeat && (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space")) jump();   // 키 반복 제외: 새로 눌러야 2단 점프
-  } else if (e.code === "Space" || e.code === "Enter") {
-    startGame();
+  } else if (!e.repeat && (e.code === "Space" || e.code === "Enter") && performance.now() >= startLockUntil) {
+    startGame();   // 누르고 있던 키(자동 반복)나 게임오버 직후의 입력으로는 시작하지 않는다
   }
 });
 window.addEventListener("keyup", e => keys[e.code] = false);
@@ -650,6 +663,11 @@ function jump() {
 }
 
 /* ================= 화면 전환 ================= */
+/* 새 버전(서비스 워커 교체)이 준비되면 메뉴에 있을 때만 새로고침한다 — 플레이 중인 판을 날리지 않는다 */
+let updateReady = false;
+function reloadIfUpdateReady() {
+  if (updateReady && G.screen === "menu") location.reload();
+}
 function startGame() {
   if (!save.tutSeen) { showTut(); return; }   // 첫 플레이: 방법 안내 먼저
   const d = DIFFS[save.diff] || DIFFS.normal;
@@ -659,7 +677,7 @@ function startGame() {
   G.items = []; G.popups = []; G.parts = [];
   G.recipeIndex = 0; G.orders = 0; G.bossCount = 0; G.boss = null;
   G.fx = { magnet: 0, slow: 0, star: 0, shield: false };
-  G.fever = 0; G.nextFever = 30; G.shake = 0; G.flash = 0; G.hurtT = 0; G.runCoins = 0; G.flyHint = false; G.paused = false;
+  G.fever = 0; G.nextFever = 30; G.shake = 0; G.flash = 0; G.hurtT = 0; G.runCoins = 0; G.flyHint = false; G.paused = false; G.reward = false;
   G.bubble = { text: "", t: 0 }; G.idleT = 0; G.runCatches = 0;
   save.stats.games++; todayAdd("games", 1); persist();
   player.x = player.tx = LOGIC_W / 2; player.y = 0; player.vy = 0; player.jumps = 0; player.mood = "idle";
@@ -675,7 +693,7 @@ function startGame() {
 }
 function toMenu() {
   G.screen = "menu";
-  G.paused = false;
+  G.paused = false; G.reward = false;
   if (AC) { try { AC.resume(); } catch (_) {} }   // 일시정지 중 멈췄던 BGM 복귀
   hud.style.display = "none";
   overScreen.classList.add("hidden");
@@ -684,9 +702,10 @@ function toMenu() {
   menuScreen.classList.remove("hidden");
   persist();          // abandoned run의 스탯도 저장
   refreshMenu();
+  reloadIfUpdateReady();
 }
 function setPaused(p) {
-  if (G.screen !== "play") return;
+  if (G.screen !== "play" || G.reward) return;   // 보상 선택 중에는 이미 멈춰 있으므로 일시정지를 따로 걸지 않는다
   G.paused = p;
   pauseScreen.classList.toggle("hidden", !p);
   if (AC) { try { p ? AC.suspend() : AC.resume(); } catch (_) {} }   // 일시정지 때 BGM도 멈춤
@@ -703,7 +722,9 @@ function gameOver() {
   statCombo.textContent = "최고 콤보: " + G.bestCombo + "연속";
   statCoins.textContent = "이번에 번 코인: +" + G.runCoins + " 🪙";
   bestOver.textContent = "최고 기록: " + save.best + "점" + (isRecord && G.score > 0 ? " 🎉 신기록!" : "");
-  setTimeout(() => overScreen.classList.remove("hidden"), 450);
+  startLockUntil = performance.now() + 900;   // 점프하려던 Space가 곧바로 재시작으로 이어지지 않게 잠깐 막는다
+  clearTimeout(overTimer);
+  overTimer = setTimeout(() => { if (G.screen === "over") overScreen.classList.remove("hidden"); }, 450);   // 그 사이 화면이 바뀌었으면 띄우지 않는다
 }
 $("startBtn").addEventListener("click", startGame);
 $("retryBtn").addEventListener("click", startGame);
@@ -717,7 +738,8 @@ document.querySelectorAll(".reward-choice").forEach(button => button.addEventLis
   if (reward === "shield") G.fx.shield = true;
   if (reward === "heart") { G.maxHearts = Math.min(6, G.maxHearts + 1); G.hearts = Math.min(G.maxHearts, G.hearts + 1); }
   if (reward === "magnet") G.fx.magnet = Math.max(G.fx.magnet, 20);
-  rewardScreen.classList.add("hidden"); G.paused = false; G.spawnT = 1; G.flyT = 7;
+  rewardScreen.classList.add("hidden"); G.reward = false; G.paused = false; G.spawnT = 1; G.flyT = 7;
+  if (AC) { try { AC.resume(); } catch (_) {} }   // 보상 화면에서 탭을 다녀왔으면 오디오가 멈춰 있다
   syncHud(); say("보상 장착! 다음 주문으로!", 1.7); last = performance.now();
 }));
 $("resetBtn").addEventListener("click", () => {
@@ -1178,7 +1200,7 @@ function update(dt) {
       popup(b.x, b.y - 48, `쾅! ${b.hits}/${b.hitsNeeded}`, b.color);
       if (b.hits >= b.hitsNeeded) {
         G.boss = null; G.recipeIndex = 0; G.items.length = 0;
-        G.paused = true; rewardScreen.classList.remove("hidden");
+        G.paused = true; G.reward = true; rewardScreen.classList.remove("hidden");
         say("보스를 이겼어! 보상을 골라봐!", 2); syncHud(); return;
       }
       syncHud();
@@ -1187,6 +1209,7 @@ function update(dt) {
 
   // 간식 이동 & 충돌
   const py = LOGIC_H - 90 + player.y;
+  let bossSpawned = false;   // 순회 중에 G.items를 비우면 다음 반복에서 없는 원소를 읽어 예외가 나므로, 정리는 순회 뒤로 미룬다
   for (let i = G.items.length - 1; i >= 0; i--) {
     const it = G.items[i];
 
@@ -1262,7 +1285,7 @@ function update(dt) {
             const spec = BOSS_SEQUENCE[G.bossCount % BOSS_SEQUENCE.length];
             G.bossCount++;
             G.boss = { ...spec, x: LOGIC_W / 2, y: LOGIC_H - spec.height, t: 0, hits: 0, hitT: 0 };
-            G.items.length = 0; G.spawnT = 1.5; G.flyT = 99;
+            bossSpawned = true; G.spawnT = 1.5; G.flyT = 99;
             popup(LOGIC_W / 2, 250, `${spec.name} 등장! 점프 공격!`, spec.color); sfx.level();
           }
         }
@@ -1310,7 +1333,9 @@ function update(dt) {
         sfx.coin();
         persist();
       }
-      syncHud(); continue;
+      syncHud();
+      if (bossSpawned) break;   // 보스가 등장하면 남은 간식은 더 처리하지 않고 아래에서 한꺼번에 치운다
+      continue;
     }
 
     if (!it.flying && it.y > LOGIC_H + 30) {
@@ -1322,6 +1347,7 @@ function update(dt) {
       }
     }
   }
+  if (bossSpawned) G.items.length = 0;
 
   // 이펙트
   for (let i = G.popups.length - 1; i >= 0; i--) {
@@ -1694,11 +1720,11 @@ function draw() {
 /* ================= 메인 루프 ================= */
 let last = performance.now();
 function loop(now) {
+  requestAnimationFrame(loop);   // 먼저 예약: update/draw에서 예외가 나도 다음 프레임은 계속 돈다
   const dt = Math.min(.05, (now - last) / 1000);
   last = now;
   if (!G.paused) update(dt);
   draw();
-  requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 /* 탭 숨기면 자동 일시정지 + 시간 점프 방지 + 오디오 일시중지 */
@@ -1714,16 +1740,17 @@ refreshMenu();
 /* PWA: 서비스 워커 등록 (http/https 일 때만, file://에서는 조용히 무시) */
 if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
   let pageRegistration = null;
-  let pageReloading = false;
+  let hadController = !!navigator.serviceWorker.controller;
   const checkPageUpdate = () => {
     if (pageRegistration && document.visibilityState === "visible") {
       pageRegistration.update().catch(() => {});
     }
   };
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (pageReloading) return;
-    pageReloading = true;
-    location.reload();
+    // 첫 방문: 방금 네트워크에서 받은 페이지가 이미 최신이므로 새로고침하지 않는다
+    if (!hadController) { hadController = true; return; }
+    updateReady = true;
+    reloadIfUpdateReady();
   });
   document.addEventListener("visibilitychange", checkPageUpdate);
   setInterval(checkPageUpdate, 120000);
