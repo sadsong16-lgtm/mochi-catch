@@ -262,9 +262,9 @@
     <div class="hint">
       ← → 또는 A D : 이동 · ↑ / W / Space : 점프 (두 번 누르면 2단 점프)<br>
       모바일: 드래그로 이동 · 오른쪽 점프 버튼을 두 번 누르면 2단 점프 (위쪽 탭도 가능)<br>
-      주문 재료를 차례로 모아 주문 3개 완성 · 점프 공격으로 보스 격파 · 보상 선택<br>
+      주문 재료를 차례로 모아 주문 <span class="orders-per-boss">7</span>개 완성 · 점프 공격으로 보스 격파 · 보상 선택<br>
       보스 순서: 아노코 → 고릴라 → 검은 별<br>
-      버전 v5.5 (12-18)
+      버전 v5.6 (12-18)
     </div>
 
     <div class="sec-title">🏆 업적 <span id="achCount"></span></div>
@@ -307,7 +307,8 @@
       <div>⬆ 화면 위쪽을 두 번 터치하면 2단 점프해요</div>
       <div>✌ 두 손가락 동시 사용 — 한 손은 이동, 다른 손은 점프!</div>
       <div>🍙 → 🍓 → 🍡 순서대로 모아 주문을 완성해요</div>
-      <div>📦 주문 3개마다 아노코 → 고릴라 → 검은 별 순서로 보스가 등장해요</div>
+      <div>🔥 하트를 잃지 않고 계속 받으면 콤보! 10콤보마다 점수가 한 배씩 늘어요 (최대 5배)</div>
+      <div>📦 주문 <span class="orders-per-boss">7</span>개마다 아노코 → 고릴라 → 검은 별 순서로 보스가 등장해요</div>
       <div>🎁 보스를 이기면 방패·하트·자석 중 하나를 골라요</div>
       <div>💣 폭탄은 피하고 코인과 파워업도 챙겨요</div>
       <div>❤️ 간식을 놓치거나 폭탄을 맞으면 하트가 하나 줄어요</div>
@@ -364,6 +365,8 @@ const BOSS_SEQUENCE = [
   { name: "고릴라 몬스터", emoji: "🦍", hitsNeeded: 4, speed: 2.0, sweep: .34, height: 160, color: "#9a7894" },
   { name: "검은 별", emoji: "🌑", hitsNeeded: 5, speed: 2.7, sweep: .38, height: 175, color: "#6d5c91" },
 ];
+const ORDERS_PER_BOSS = 7;   // 주문을 이만큼 완성할 때마다 보스가 등장한다
+document.querySelectorAll(".orders-per-boss").forEach(el => { el.textContent = ORDERS_PER_BOSS; });   // 안내 문구의 숫자를 상수와 맞춘다
 const SPECIAL = { "🍰": 30, "🍮": 25 };
 
 const DIFFS = {
@@ -790,7 +793,7 @@ function syncHud() {
   coinEl.textContent = "🪙 " + save.coins;
   heartsEl.textContent = "❤️".repeat(Math.max(0, G.hearts)) + "🤍".repeat(Math.max(0, G.maxHearts - G.hearts));
   const orderEl = $("orderEl");
-  orderEl.textContent = G.boss ? `${G.boss.name} ${G.boss.hits}/${G.boss.hitsNeeded} · 점프 공격!` : `주문 🍙 → 🍓 → 🍡 · ${G.recipeIndex}/3  |  완성 ${G.orders % 3}/3`;
+  orderEl.textContent = G.boss ? `${G.boss.name} ${G.boss.hits}/${G.boss.hitsNeeded} · 점프 공격!` : `주문 🍙 → 🍓 → 🍡 · ${G.recipeIndex}/3  |  완성 ${G.orders % ORDERS_PER_BOSS}/${ORDERS_PER_BOSS}`;
   orderEl.style.borderColor = G.boss ? G.boss.color : "#f6d5df";
   let s = "";
   if (G.fever > 0)     s += "<span>🌈 " + Math.ceil(G.fever) + "s</span>";
@@ -999,6 +1002,17 @@ function pickPower() {
   }
   return pool[(Math.random() * pool.length) | 0];
 }
+/* 지금 떨어뜨릴 주문 재료를 고른다: 이미 떨어지고 있는 간식을 도착 순서대로 받았다고 치고, 그다음 차례인 재료.
+   "지금 필요한 재료"만 계속 만들면 같은 재료가 겹쳐 떨어져서, 하나를 받는 순간 나머지가 전부 차례가 아닌 간식이 된다. */
+function nextOrderFood() {
+  const catchY = LOGIC_H - 90;
+  const falling = G.items
+    .filter(it => !it.flying && !it.bomb && !it.coin && !it.power && !it.rare)
+    .sort((a, b) => (catchY - a.y) / a.speed - (catchY - b.y) / b.speed);
+  let idx = G.recipeIndex;
+  for (const it of falling) if (it.emoji === G.recipe[idx]) idx = (idx + 1) % G.recipe.length;
+  return G.recipe[idx];
+}
 function spawnItem() {
   const d = DIFFS[save.diff] || DIFFS.normal;
   // 피버 중엔 폭탄 0, 레벨 오를수록 폭탄 조금씩 증가 (상한 24%)
@@ -1015,8 +1029,7 @@ function spawnItem() {
     const p = pickPower();
     it = { emoji: p.emoji, power: p };
   } else {
-    const needed = G.recipe[G.recipeIndex] || G.recipe[0];
-    it = { emoji: Math.random() < .78 ? needed : FOODS[(Math.random() * FOODS.length) | 0] };
+    it = { emoji: Math.random() < .78 ? nextOrderFood() : FOODS[(Math.random() * FOODS.length) | 0] };
   }
   G.items.push({
     ...it,
@@ -1279,9 +1292,9 @@ function update(dt) {
         popup(it.x, py - 88, `주문 재료 ${G.recipeIndex}/3 ✓`, "#7eaa82");
         if (G.recipeIndex >= G.recipe.length) {
           G.recipeIndex = 0; G.orders++;
-          G.score += 100; G.runCoins += 5; save.coins += 5; persist(); sfx.coin();
-          popup(LOGIC_W / 2, LOGIC_H / 2 - 110, `주문 완성! +100점 · +5🪙 (${G.orders}/3)`, "#d9a13b");
-          if (G.orders % 3 === 0) {
+          G.score += 100; G.runCoins += 2; save.coins += 2; persist(); sfx.coin();
+          popup(LOGIC_W / 2, LOGIC_H / 2 - 110, `주문 완성! +100점 · +2🪙 (${G.orders % ORDERS_PER_BOSS || ORDERS_PER_BOSS}/${ORDERS_PER_BOSS})`, "#d9a13b");
+          if (G.orders % ORDERS_PER_BOSS === 0) {
             const spec = BOSS_SEQUENCE[G.bossCount % BOSS_SEQUENCE.length];
             G.bossCount++;
             G.boss = { ...spec, x: LOGIC_W / 2, y: LOGIC_H - spec.height, t: 0, hits: 0, hitT: 0 };
@@ -1290,8 +1303,8 @@ function update(dt) {
           }
         }
         syncHud();
-      } else {
-        G.combo = 0;
+      } else if (G.recipe.includes(it.emoji)) {
+        // 주문 재료인데 차례가 아닐 때만 알려 준다. 틀려도 콤보는 유지된다 — 콤보는 하트를 잃을 때만 끊긴다 (loseHeart)
         popup(it.x, py - 75, `주문은 ${needed} 차례야!`, "#bd8c80");
       }
       const perfect = !it.flying && Math.abs(dx) < 15 && Math.abs(dy) < 18;
@@ -1326,7 +1339,7 @@ function update(dt) {
       else if (Math.random() < .3) say(LINES.food[(Math.random() * LINES.food.length) | 0], 1.4);
       if (COMBO_LINES[G.combo]) say(COMBO_LINES[G.combo], 1.8);   // 콤보 마일스톤이 우선
       if (G.combo % 10 === 0) {
-        const comboCoins = Math.floor(G.combo / 10) * 2;
+        const comboCoins = Math.min(3, Math.floor(G.combo / 10)) * 2;   // 10·20·30콤보에 2·4·6코인, 그 뒤로는 계속 6코인
         G.runCoins += comboCoins; save.coins += comboCoins; save.stats.coinsEarned += comboCoins;
         todayAdd("coinsEarned", comboCoins);
         popup(player.x, py - 92, "🔥 " + G.combo + "콤보 보너스 +" + comboCoins + "🪙", "#d9a13b");
@@ -1370,7 +1383,7 @@ function update(dt) {
 function scoreMult() {
   const d = DIFFS[save.diff] || DIFFS.normal;
   let m = d.scoreMul;
-  m *= Math.min(8, 1 + Math.floor(G.combo / 5));   // 콤보 배율 상한 x8
+  m *= Math.min(5, 1 + Math.floor(G.combo / 10));   // 콤보 배율: 10콤보마다 +1, 상한 x5
   if (G.fx.star > 0) m *= 2;
   if (G.fever > 0) m *= 2;
   return m;
